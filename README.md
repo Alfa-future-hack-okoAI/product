@@ -1,119 +1,75 @@
-# Альфа Око — Frontend
+# React + TypeScript + Vite
 
-Интеллектуальный сервис новостной аналитики и персонализированных бизнес-инсайтов для руководителей крупного бизнеса (клиентов АО «Альфа-Банк»).
+This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
-Фронтенд-часть решения разработана в рамках хакатона «Альфа Будущее» по кейсу **«Новостная аналитика для принятия бизнес-решений»**. Сервис агрегирует новостной поток, сопоставляет его с финансовым и операционным профилем компании клиента и экспертной аналитикой Центра макроэкономических исследований Альфа-Банка, визуализируя риски, возможности и конкретные шаги для ЛПР.
+Currently, two official plugins are available:
 
----
+- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
+- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
 
-## 🚀 Стек технологий
+## React Compiler
 
-* **Базовый фреймворк:** React 18 / 19
-* **Язык программирования:** TypeScript
-* **Сборщик:** Vite
-* **Стилизация:** Tailwind CSS
-* **UI-компоненты:** Radix UI / Shadcn/ui (Accessible, customizable primitives)
-* **Анимации и переходы:** Framer Motion
-* **Маршрутизация:** React Router v6
-* **Иконки:** Lucide React (Feather Icons fork)
-* **Стейт-менеджмент:** Zustand (легковесное глобальное состояние для компании и контекста диалога)
+The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
 
----
+## Expanding the ESLint configuration
 
-## 📂 Структура проекта
+If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
 
-Архитектура организована по модульному принципу с разделением лейаутов, экранов и доменных компонентов:
+```js
+export default defineConfig([
+  globalIgnores(['dist']),
+  {
+    files: ['**/*.{ts,tsx}'],
+    extends: [
+      // Other configs...
 
-```text
-src/
-├── assets/             # Векторная графика, логотип «Альфа Око», фоновые элементы
-├── components/
-│   ├── ui/             # Базовые атомарные компоненты (Shadcn/ui)
-│   ├── layout/         # Каркас приложения (AuthHeader, MainHeader, Footer)
-│   ├── ai-chat/        # Чат «Око AI», рендеринг инсайтов и кликабельных источников
-│   ├── news/           # Лента новостей, переиспользуемые карточки, панель сводки
-│   └── profile/        # Метрики компании, финансовые документы, смена профиля
-├── layouts/            # Обертки с динамическим <Outlet /> под разные типы страниц
-├── pages/              # Страницы: /login, /ai, /news, /profile
-├── store/              # Состояние активной компании и контекста ИИ-ассистента
-├── types/              # Строгая типизация контрактов данных (Новости, Инсайты, Метрики)
-└── lib/                # Вспомогательные утилиты (cn, форматирование чисел и валют)
+      // Remove tseslint.configs.recommended and replace with this
+      tseslint.configs.recommendedTypeChecked,
+      // Alternatively, use this for stricter rules
+      tseslint.configs.strictTypeChecked,
+      // Optionally, add this for stylistic rules
+      tseslint.configs.stylisticTypeChecked,
+
+      // Other configs...
+    ],
+    languageOptions: {
+      parserOptions: {
+        project: ['./tsconfig.node.json', './tsconfig.app.json'],
+        tsconfigRootDir: import.meta.dirname,
+      },
+      // other options...
+    },
+  },
+])
+
 ```
 
----
+You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
 
-## 🛠️ Запуск и локальная разработка
+```js
+// eslint.config.js
+import reactX from 'eslint-plugin-react-x'
+import reactDom from 'eslint-plugin-react-dom'
 
-### Требования к окружению
-* **Node.js:** `>= 18.x` (рекомендуется 20.x LTS)
-* **Менеджер пакетов:** `npm` (или `pnpm` / `yarn`)
+export default defineConfig([
+  globalIgnores(['dist']),
+  {
+    files: ['**/*.{ts,tsx}'],
+    extends: [
+      // Other configs...
+      // Enable lint rules for React
+      reactX.configs['recommended-typescript'],
+      // Enable lint rules for React DOM
+      reactDom.configs.recommended,
+    ],
+    languageOptions: {
+      parserOptions: {
+        project: ['./tsconfig.node.json', './tsconfig.app.json'],
+        tsconfigRootDir: import.meta.dirname,
+      },
+      // other options...
+    },
+  },
+])
 
-### Шаги установки:
-
-1. **Клонирование репозитория:**
-   ```bash
-   git clone <URL_РЕПОЗИТОРИЯ>
-   cd frontend
-   ```
-
-2. **Установка зависимостей:**
-   ```bash
-   npm install
-   ```
-
-3. **Настройка переменных окружения:**
-   Скопируйте пример конфигурации и при необходимости укажите адрес API бэкенда:
-   ```bash
-   cp .env.example .env
-   ```
-   *Содержимое `.env`:*
-   ```env
-   VITE_API_URL=http://localhost:8000/api
-   ```
-
-4. **Запуск сервера разработки:**
-   ```bash
-   npm run dev
-   ```
-   Приложение будет доступно по адресу: `http://localhost:5173`
-
-5. **Сборка продакшн-версии:**
-   ```bash
-   npm run build
-   npm run preview
-   ```
-
----
-
-## 🐳 Сборка в Docker (для единого запуска стенда)
-
-Сборка и запуск контейнера фронтенда:
-
-```bash
-docker build -t alfa-oko-frontend .
-docker run -d -p 80:80 --name alfa-oko-web alfa-oko-frontend
 ```
-
----
-
-## 🖥️ Сценарии и функционал интерфейса
-
-1. **Авторизация (`/login`):**
-   * Минималистичный вход по номеру телефона и паролю в стилистике цифровых сервисов Альфа-Банка.
-   * Специализированный заголовок с позиционированием сервиса.
-
-2. **Око AI (`/ai`):**
-   * Диалоговый интерфейс с ИИ-агентом поддержки бизнес-решений.
-   * Структурированные ответы: триггеры, влияние на бизнес, рекомендуемые действия на день.
-   * Трассируемость выводов: кликабельные теги первоисточников новостей и аналитики.
-
-3. **Новости и советы (`/news`):**
-   * Двухпанельный дашборд.
-   * Слева: ранжированная лента событий с временным фильтром и маркировкой рисков/возможностей.
-   * Справа: сводная аналитика по выбранной компании, счетчики влияния (Риски / Возможности / Всего событий) и блок «Самое важное».
-   * Быстрый переход в чат («Обсудить с ИИ») с автоматической передачей выбранного события в контекст.
-
-4. **Личный кабинет (`/profile`):**
-   * Карточка организации и возможность переключения между профилями компаний для валидации адаптивности ленты.
-   * Модуль загрузки и контроля финансовых документов (баланс, ОФР, ОДДС).
-   * Витрина бизнес-метрик: модель, масштабы, выручка, себестоимость, LTV, коэффициенты ликвидности и выявленные уязвимости компании.
