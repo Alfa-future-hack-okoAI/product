@@ -1,16 +1,21 @@
 import { NavLink } from 'react-router-dom'
-
+import { cn } from '@/lib/utils'
+import okoLogo from '@/assets/oko-logo.svg'
 export const MainHeader = () => {
 	return (
 		<header className='w-full flex items-center justify-between py-4 px-8 border-b bg-white'>
-			<div className='text-xl font-bold tracking-tight text-neutral-900 flex items-center gap-2'>
-				АЛЬФА ОКО <span className='text-red-500'>⦿</span>
+			<div className='logo-title'>
+				<span>АЛЬФА</span>
+				<div className='logo-title-group'>
+					<span>ОКО</span>
+					<img src={okoLogo} alt='oko_logo' className='logo-icon' />
+				</div>
 			</div>
 			<nav className='flex items-center gap-2'>
 				<NavLink
 					to='/ai'
 					className={({ isActive }) =>
-						`px-4 py-2 rounded-full text-sm font-medium ${isActive ? 'bg-red-50 text-red-600' : 'text-neutral-600 hover:bg-neutral-50'}`
+						cn('nav-pill', isActive ? 'nav-pill-active' : 'nav-pill-inactive')
 					}
 				>
 					👁️ око ai
@@ -18,7 +23,7 @@ export const MainHeader = () => {
 				<NavLink
 					to='/news'
 					className={({ isActive }) =>
-						`px-4 py-2 rounded-full text-sm font-medium ${isActive ? 'bg-red-50 text-red-600' : 'text-neutral-600 hover:bg-neutral-50'}`
+						cn('nav-pill', isActive ? 'nav-pill-active' : 'nav-pill-inactive')
 					}
 				>
 					⚡ новости и советы
@@ -26,7 +31,7 @@ export const MainHeader = () => {
 				<NavLink
 					to='/profile'
 					className={({ isActive }) =>
-						`px-4 py-2 rounded-full text-sm font-medium ${isActive ? 'bg-red-50 text-red-600' : 'text-neutral-600 hover:bg-neutral-50'}`
+						cn('nav-pill', isActive ? 'nav-pill-active' : 'nav-pill-inactive')
 					}
 				>
 					👤 личный кабинет

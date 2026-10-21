@@ -1,20 +1,63 @@
 import { useNavigate } from 'react-router-dom'
-
+import { Field, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 export const LoginPage = () => {
 	const navigate = useNavigate()
 
 	return (
-		<div className='bg-white p-8 rounded-3xl shadow-sm border border-neutral-200 w-full max-w-md text-center'>
-			<h1 className='text-xl font-bold mb-6'>ВХОД</h1>
-			<p className='text-sm text-neutral-500 mb-6'>
-				Здесь будет форма входа с макета
-			</p>
-			<button
-				onClick={() => navigate('/news')}
-				className='w-full py-2.5 px-4 bg-red-600 hover:bg-red-700 text-white font-medium rounded-xl transition'
-			>
-				Войти (Демо-переход)
-			</button>
+		<div className='flex flex-col bg-white p-8 rounded-3xl gap-8 border border-neutral-200 w-full max-w-md text-center'>
+			<div className='flex flex-col gap-4'>
+				<h1 className='text-[20px] font-bold'>вход</h1>
+				<div className='flex flex-col gap-2'>
+					<Field className='gap-0'>
+						<FieldLabel htmlFor='input-field-phone' className='text-[16px]'>
+							мобильный телефон
+						</FieldLabel>
+						<Input
+							className='input-styles rounded-xl'
+							id='input-field-phone'
+							placeholder='+79630771567'
+						/>
+					</Field>
+					<Field className='gap-0'>
+						<FieldLabel htmlFor='input-field-password' className='text-[16px]'>
+							пароль
+						</FieldLabel>
+						<Input
+							className='input-styles rounded-xl'
+							id='input-field-password'
+							type='password'
+							placeholder='Пароль должен содержать не менее 8 символов'
+						/>
+					</Field>
+				</div>
+			</div>
+			<div className='flex flex-col gap-2'>
+				<button
+					onClick={() => navigate('/news')}
+					className='w-full button-outline text-[16px] font-normal rounded-xl'
+				>
+					Войти
+				</button>{' '}
+				<button
+					onClick={() => navigate('/news')}
+					className='w-full py-2.5 px-4 button-filled text-[16px] font-normal rounded-xl'
+				>
+					Еще нет аккаунта? Зарегистрироваться
+				</button>
+				<p className='text-sm text-neutral-500 leading-tight text-[12px]'>
+					При входе вы соглашаетесь на обработку
+					<br />
+					<a
+						href='https://alfainvest.alfabank.ru/invest/s3/static/adir-minio-content-platform-files-prod/UserAgreementV3.pdf'
+						target='_blank'
+						rel='noopener noreferrer'
+						className='link-underlined'
+					>
+						персональных данных
+					</a>
+				</p>
+			</div>
 		</div>
 	)
 }

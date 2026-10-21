@@ -4,9 +4,9 @@ import { Footer } from '../components/layout/Footer'
 
 export const AuthLayout = () => {
 	return (
-		<div className='min-h-screen flex flex-col justify-between bg-[#F8F9FA]'>
+		<div className='min-h-screen flex flex-col justify-between'>
 			<AuthHeader />
-			<main className='flex-1 flex items-center justify-center p-4'>
+			<main className='min-h-[calc(100vh-180px)] flex-1 flex items-center justify-center p-4'>
 				<Outlet />
 			</main>
 			<Footer />
