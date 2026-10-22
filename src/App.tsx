@@ -4,7 +4,7 @@ import { MainLayout } from '@/layouts/MainLayout'
 
 import { LoginPage } from '@/pages/LoginPage'
 import { AiChatPage } from '@/pages/AiChatPage'
-import { NewsPage } from '@/pages/NewsPage'
+import { AnalyticsSummaryPage } from '@/pages/AnalyticsPage'
 import { ProfilePage } from '@/pages/ProfilePage'
 
 export default function App() {
@@ -19,7 +19,7 @@ export default function App() {
 				{/* Основной рабочий контур */}
 				<Route element={<MainLayout />}>
 					<Route path='/ai' element={<AiChatPage />} />
-					<Route path='/news' element={<NewsPage />} />
+					<Route path='/news' element={<AnalyticsSummaryPage />} />
 					<Route path='/profile' element={<ProfilePage />} />
 				</Route>
 

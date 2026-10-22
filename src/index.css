@@ -59,7 +59,7 @@
   width: 1126px;
   max-width: 100%;
   margin: 0 auto;
-  text-align: center;
+  text-align: left;
   min-height: 100svh;
   display: flex;
   flex-direction: column;
@@ -72,7 +72,7 @@ body {
   font-family: 'Factor A', system-ui, -apple-system, sans-serif;
 }
 
-h1,
+/* h1,
 h2 {
   font-family: var(--heading);
   font-weight: 500;
@@ -96,7 +96,7 @@ h2 {
   @media (max-width: 1024px) {
     font-size: 20px;
   }
-}
+} */
 p {
   margin: 0;
 }
@@ -152,15 +152,63 @@ code {
 
 /* ЭЛЕМЕНТЫ НАВБАРА */
 @utility nav-pill {
-  @apply no-underline px-2 py-1 rounded-full text-sm font-medium transition-[background-color,border-color,box-shadow,transform] duration-400 border-[1px] border-transparent;
+  @apply flex flex-row items-center justify-center text-[#222224] gap-2 px-2 py-0 rounded-full text-base font-medium transition-[background-color,border-color,box-shadow,transform] duration-200 border-[1px] border-transparent;
 }
 
 @utility nav-pill-active {
-  @apply bg-[#EF3124]/10 text-[#030306] hover:border-[#EF3124] hover:bg-[#EF3124]/10 hover:shadow-[0_0_20px_0_rgba(239,49,36,0.25)];
+  @apply bg-[#EF3124]/10 hover:border-[#EF3124] border border-[rgba(239,49,36,0.2)] hover:bg-[#EF3124]/10 hover:shadow-[0_0_20px_0_rgba(239,49,36,0.25)];
 }
 
 @utility nav-pill-inactive {
-  @apply text-neutral-600 hover:border-[#EF3124] hover:bg-[#EF3124]/10 hover:shadow-[0_0_20px_0_rgba(239,49,36,0.25)];
+  @apply hover:border-[#EF3124] hover:bg-[#EF3124]/10 hover:shadow-[0_0_20px_0_rgba(239,49,36,0.25)];
+}
+
+/* КОНТЕЙНЕРЫ СВОДКИ */
+@utility summary-section {
+  @apply bg-white rounded-3xl p-6 border border-neutral-100;
+}
+
+@utility highlight-card {
+  @apply bg-[#FBFBFB] rounded-2xl p-5 border border-[#EFEFEF] flex flex-col justify-start;
+}
+
+/* Внутренние плашки раскрытого состояния (6 блоков) */
+@utility detail-box {
+  @apply bg-[#F5F5F5] rounded-[20px] p-4 border border-[#000000]/5 text-[#222224];
+}
+
+@utility detail-box-alfa {
+  @apply bg-[#FFF0EF] rounded-[20px] p-4 border border-[#EF3124]/25 text-[#222224];
+}
+
+/* Бейджи статусов */
+@utility badge-base {
+  @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-sm font-medium leading-4;
+}
+
+@utility badge-risk {
+  @apply bg-[#FF2626]/10 text-[#FF2626] border border-[#FF2626]/20;
+}
+
+@utility badge-opportunity {
+  @apply bg-[#0ACB5B]/10 text-[#0ACB5B] border border-[#0ACB5B]/20;
+}
+
+@utility badge-unaccounted {
+  @apply bg-[#EFEFEF] text-[#222224] border border-[#000000]/5;
+}
+
+/* Табы фильтрации ("все", "риски", "возможности", "не учтено") */
+@utility filter-tab {
+  @apply px-2.5 py-0 rounded-full text-xs font-medium transition-colors cursor-pointer select-none;
+}
+
+@utility filter-tab-active {
+  @apply bg-[#EF3124]/20 text-[#222224] border border-[#EF3124]/10 text-base;
+}
+
+@utility filter-tab-inactive {
+  @apply bg-[#EFEFEF] text-[#222224] border border-[#000000]/5 text-base hover:bg-neutral-200/80;
 }
 
 @layer components {

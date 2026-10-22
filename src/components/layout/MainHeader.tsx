@@ -1,9 +1,11 @@
 import { NavLink } from 'react-router-dom'
+import { Zap, User } from 'feather-icons-react'
 import { cn } from '@/lib/utils'
 import okoLogo from '@/assets/oko-logo.svg'
+import okoLogoBlack from '@/assets/oko-logo-black.svg'
 export const MainHeader = () => {
 	return (
-		<header className='w-full flex items-center justify-between py-4 px-8 border-b bg-white'>
+		<header className='w-full flex items-center justify-between py-6 px-2'>
 			<div className='logo-title'>
 				<span>АЛЬФА</span>
 				<div className='logo-title-group'>
@@ -18,7 +20,7 @@ export const MainHeader = () => {
 						cn('nav-pill', isActive ? 'nav-pill-active' : 'nav-pill-inactive')
 					}
 				>
-					👁️ око ai
+					<img src={okoLogoBlack} alt='oko' className='w-4' /> око ai
 				</NavLink>
 				<NavLink
 					to='/news'
@@ -26,7 +28,7 @@ export const MainHeader = () => {
 						cn('nav-pill', isActive ? 'nav-pill-active' : 'nav-pill-inactive')
 					}
 				>
-					⚡ новости и советы
+					<Zap className='w-5' /> новости и советы
 				</NavLink>
 				<NavLink
 					to='/profile'
@@ -34,7 +36,7 @@ export const MainHeader = () => {
 						cn('nav-pill', isActive ? 'nav-pill-active' : 'nav-pill-inactive')
 					}
 				>
-					👤 личный кабинет
+					<User className='w-5' /> личный кабинет
 				</NavLink>
 			</nav>
 		</header>

@@ -4,9 +4,9 @@ import { Footer } from '../components/layout/Footer'
 
 export const MainLayout = () => {
 	return (
-		<div className='min-h-screen flex flex-col justify-between bg-[#F4F5F7]'>
+		<div className='min-h-screen flex flex-col justify-between bg-[#F2F3F5]'>
 			<MainHeader />
-			<main className='flex-1 p-6 max-w-7xl w-full mx-auto'>
+			<main className='flex-1 w-full mb-8 px-2 lg:px-0'>
 				<Outlet />
 			</main>
 			<Footer />
