@@ -155,7 +155,7 @@ code {
 
 /* ЭЛЕМЕНТЫ НАВБАРА */
 @utility nav-pill {
-  @apply flex flex-row items-center justify-center text-[#222224] gap-2 px-2 py-0 rounded-full text-base font-medium transition-[background-color,border-color,box-shadow,transform] duration-200 border-[1px] border-transparent;
+  @apply flex flex-row whitespace-nowrap items-center justify-center text-[#222224] gap-2 px-2 py-0 rounded-full text-base font-medium transition-[background-color,border-color,box-shadow,transform] duration-200 border-[1px] border-transparent;
 }
 
 @utility nav-pill-active {
@@ -214,6 +214,7 @@ code {
   @apply bg-[#EFEFEF] text-[#222224] border border-[#000000]/5 text-base hover:bg-neutral-200/80;
 }
 
+/* ЛЕНТА НОВОСТЕЙ - НАЧАЛО */
 /* Карточка новости в ленте */
 @utility news-feed-card {
   @apply bg-white rounded-2xl p-3.5 border border-neutral-200/80 flex flex-col sm:flex-row gap-4 items-stretch justify-between transition-shadow duration-200 hover:shadow-xs;
@@ -228,26 +229,28 @@ code {
   @apply bg-[#F2F3F5] text-neutral-600 border border-neutral-300;
 }
 
-/* Кружки ранга (важности 1-5) */
+/* Кружки ранга (важности 1-10) */
 @utility rank-circle {
-  @apply w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-semibold leading-none shrink-0 border;
+  @apply w-4 h-4 rounded-full inline-flex items-center justify-center text-[12px] font-semibold leading-none shrink-0 border pt-0.5;
 }
 
 @utility rank-low {
-  @apply bg-[#E6F8EC] text-[#16A34A] border-[#16A34A]/30;
+  @apply bg-[#0ACB5B]/10 text-[#0ACB5B] border-[#0ACB5B]/60;
 }
 
 @utility rank-medium {
-  @apply bg-[#FFF4E5] text-[#D97706] border-[#D97706]/30;
+  @apply bg-[#FDA610]/10 text-[#FDA610] border-[#FDA610]/60;
 }
 
 @utility rank-high {
-  @apply bg-[#FFE8E6] text-[#EF3124] border-[#EF3124]/30;
+  @apply bg-[#FF2626]/10 text-[#FF2626] border-[#FF2626]/60;
 }
 
 /* Мини-кнопка "ai ↗" в правом нижнем углу карточки */
 @utility btn-ai-mini {
-  @apply inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full border border-[#EF3124]/60 text-[#EF3124] text-[11px] font-medium leading-none transition-all duration-200 hover:bg-[#EF3124]/10 hover:border-[#EF3124] hover:shadow-[0_0_12px_0_rgba(239,49,36,0.25)] cursor-pointer select-none;
+  @apply bg-oko-gradient relative inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold leading-none transition-all duration-200 hover:shadow-[0_0_12px_0_rgba(239,49,36,0.25)] cursor-pointer select-none;
+  border: 1px solid transparent;
+  background: linear-gradient(#fff, #fff) padding-box, var(--background-image-oko-gradient, linear-gradient(90deg, #EF3124, #FF6B00)) border-box;
 }
 
 @utility ai-button-container {
@@ -257,7 +260,34 @@ code {
 @utility ai-button {
   @apply w-full h-full inline-flex items-center justify-center gap-1.5 px-3 py-0.5 rounded-[10px] bg-white text-base font-medium transition-all duration-200 hover:bg-white/96 cursor-pointer;
 }
+/* ЛЕНТА НОВОСТЕЙ - КОНЕЦ */
 
+/* ЛИЧНЫЙ КАБИНЕТ - НАЧАЛО */
+/* Карточки в личном кабинете */
+@utility profile-card {
+  @apply bg-white rounded-3xl px-4 py-3 border border-neutral-200/70 flex flex-col justify-between;
+}
+
+/* Узкие плашки финансовых и операционных метрик */
+@utility metric-pill-card {
+  @apply bg-white rounded-2xl px-5 py-3.5 border border-neutral-200/70 flex flex-wrap items-center justify-between gap-3;
+}
+
+/* Плашка серого тега (ОКВЭД, группа компаний) */
+@utility tag-neutral {
+  @apply px-3 py-0.5 rounded-full bg-[#F2F3F5] text-neutral-600 text-xs font-medium leading-4;
+}
+
+/* Плашка цели (зеленая) */
+@utility tag-goal {
+  @apply px-3.5 py-0.5 rounded-full bg-[#E6F8EC] text-[#222224] text-xs font-medium leading-4;
+}
+
+/* Плашка уязвимости (желто-бежевая) */
+@utility tag-vulnerability {
+  @apply px-3.5 py-0.5 rounded-full bg-[#FFF2D6] text-[#222224] text-xs font-medium leading-4;
+}
+/* ЛИЧНЫЙ КАБИНЕТ - КОНЕЦ */
 
 @layer components {
   /* Базовый контейнер с адаптивом строки/колонки */

@@ -1,10 +1,53 @@
+import { useEffect, useState } from 'react'
+import type { ProfileCompanyResponse } from '@/types/profile'
+import {
+	fetchCompanyProfile,
+	switchActiveCompany,
+} from '@/services/profileService'
+import { ProfileHeaderCards } from '@/components/profile/ProfileHeaderCards'
+import { MetricsGrid } from '@/components/profile/MetricsGrid'
+
 export const ProfilePage = () => {
+	const [data, setData] = useState<ProfileCompanyResponse | null>(null)
+
+	useEffect(() => {
+		fetchCompanyProfile('SYNTH_U_100234').then(setData)
+	}, [])
+
+	const handleSelectCompany = async (companyId: string) => {
+		await switchActiveCompany(companyId)
+		const updated = await fetchCompanyProfile(companyId)
+		const picked = updated.availableCompanies.find(c => c.id === companyId)
+		if (picked) {
+			setData({
+				...updated,
+				activeCompany: {
+					...updated.activeCompany,
+					id: picked.id,
+					name: picked.name,
+					inn: picked.inn,
+				},
+			})
+		}
+	}
+
+	if (!data) return null
+
 	return (
-		<div className='bg-white rounded-3xl p-6 border min-h-[500px]'>
-			<h2 className='text-lg font-bold mb-2'>Личный кабинет</h2>
-			<p className='text-sm text-neutral-500'>
-				Метрики компании, загрузка документов и переключение профиля
-			</p>
+		<div className='bg-[#F2F3F5]'>
+			<div className='flex flex-col gap-4'>
+				<ProfileHeaderCards
+					user={data.user}
+					activeCompany={data.activeCompany}
+					availableCompanies={data.availableCompanies}
+					onSelectCompany={handleSelectCompany}
+				/>
+
+				<MetricsGrid
+					metrics={data.metrics}
+					vulnerabilities={data.vulnerabilities}
+				/>
+			</div>
 		</div>
 	)
 }

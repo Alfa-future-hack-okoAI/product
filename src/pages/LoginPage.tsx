@@ -5,9 +5,9 @@ export const LoginPage = () => {
 	const navigate = useNavigate()
 
 	return (
-		<div className='flex flex-col bg-white p-8 rounded-3xl gap-8 border border-neutral-200 w-full max-w-md text-center'>
+		<div className='flex flex-col bg-white px-8 py-16 rounded-3xl gap-8 border border-[#FFFFFF] w-full max-w-xl text-center'>
 			<div className='flex flex-col gap-4'>
-				<h1 className='text-[20px] font-bold'>вход</h1>
+				<h1 className='text-[36px] font-bold'>вход</h1>
 				<div className='flex flex-col gap-2'>
 					<Field className='gap-0'>
 						<FieldLabel htmlFor='input-field-phone' className='text-[16px]'>
@@ -34,7 +34,7 @@ export const LoginPage = () => {
 			</div>
 			<div className='flex flex-col gap-2'>
 				<button
-					onClick={() => navigate('/news')}
+					onClick={() => navigate('/feed')}
 					className='w-full button-outline text-[16px] font-normal rounded-xl'
 				>
 					Войти

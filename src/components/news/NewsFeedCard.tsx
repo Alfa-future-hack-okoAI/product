@@ -19,9 +19,9 @@ const STATUS_BADGE_MAP: Record<
 }
 
 const getRankCircleClass = (rank: number) => {
-	if (rank <= 2) return 'rank-low' // 1-2 зеленая
-	if (rank <= 4) return 'rank-medium' // 3-4 оранжевая
-	return 'rank-high' // 5 красная
+	if (rank <= 3) return 'rank-low' // 1-3 зеленая
+	if (rank <= 7) return 'rank-medium' // 4-7 оранжевая
+	return 'rank-high' // 8-10 красная
 }
 
 const getSourceBadgeColor = (source: string) => {
@@ -101,7 +101,7 @@ export const NewsFeedCard = ({
 				>
 					<h3 className='text-[16px] font-semibold'>
 						{item.title}
-						<ArrowUpRight className='inline-block w-4 h-4 ml-1 mb-2 translate-y-[2px] text-neutral-700 group-hover:text-[#EF3124] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform' />
+						<ArrowUpRight className='inline-block w-4 h-4 ml-1 mb-2 translate-y-[2px] text-neutral-700 group-hover:text-[#EF3124]' />
 					</h3>
 				</a>
 
@@ -125,7 +125,7 @@ export const NewsFeedCard = ({
 								{item.source.charAt(0)}
 							</span>
 						)}
-						<span className='tracking-tight text-[11px] uppercase'>
+						<span className='tracking-tight text-[12px] uppercase -mb-0.5'>
 							{item.source}
 						</span>
 					</div>
@@ -133,7 +133,7 @@ export const NewsFeedCard = ({
 					<span className='text-neutral-300'>•</span>
 
 					{/* Дата и время */}
-					<span className='text-neutral-400 text-[11px]'>
+					<span className='text-[#797979] text-[12px] font-semibold -mb-0.5'>
 						{item.publishedAt}
 					</span>
 
@@ -141,7 +141,7 @@ export const NewsFeedCard = ({
 
 					{/* Плашка статуса */}
 					<span
-						className={cn('badge-base text-[11px] py-0 px-2', badge.className)}
+						className={cn('badge-base text-[12px] py-0 px-2', badge.className)}
 					>
 						{badge.label}
 					</span>
@@ -151,7 +151,7 @@ export const NewsFeedCard = ({
 						<>
 							<span className='text-neutral-300'>•</span>
 							<span
-								title={`Важность: ${item.rank} из 5`}
+								title={`Важность: ${item.rank} из 10`}
 								className={cn('rank-circle', getRankCircleClass(item.rank))}
 							>
 								{item.rank}
@@ -168,7 +168,7 @@ export const NewsFeedCard = ({
 					<button
 						type='button'
 						onClick={() => setMenuOpen(prev => !prev)}
-						className='rounded-full px-1 text-neutral-500 bg-[#EFEFEF] hover:text-[#222224] hover:bg-neutral-100 transition-colors cursor-pointer'
+						className='rounded-full px-1 text-[#222224] bg-[#EFEFEF] hover:text-[#EF3124] hover:bg-neutral-100 transition-colors cursor-pointer'
 					>
 						<MoreHorizontal className='w-6 h-6 -mt-1 -mb-1' />
 					</button>
@@ -200,8 +200,10 @@ export const NewsFeedCard = ({
 					className='btn-ai-mini'
 					title='Подготовить резюме по этой новости с ИИ'
 				>
-					<span>ai</span>
-					<ArrowUpRight className='w-3 h-3' />
+					<span className='flex flex-row bg-oko-gradient bg-clip-text text-transparent'>
+						ai
+					</span>
+					<ArrowUpRight className='w-3 h-3 text-[#900013]'/>
 				</button>
 			</div>
 		</motion.article>
