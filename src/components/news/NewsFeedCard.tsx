@@ -1,0 +1,209 @@
+import { useState, useRef, useEffect } from 'react'
+import { motion } from 'framer-motion'
+import { MoreHorizontal, ArrowUpRight } from 'feather-icons-react'
+import type { NewsFeedItem, ImpactStatus } from '@/types/news'
+import { cn } from '@/lib/utils'
+import okoLogoCard from '@/assets/oko-card.png'
+
+const STATUS_BADGE_MAP: Record<
+	ImpactStatus,
+	{ label: string; className: string }
+> = {
+	high_risk: { label: 'высокий риск', className: 'badge-risk' },
+	opportunity: { label: 'возможность', className: 'badge-opportunity' },
+	unaccounted: { label: 'не учтена', className: 'badge-unaccounted-amber' },
+	not_analyzed: {
+		label: 'не анализировалась',
+		className: 'badge-not-analyzed',
+	},
+}
+
+const getRankCircleClass = (rank: number) => {
+	if (rank <= 2) return 'rank-low' // 1-2 зеленая
+	if (rank <= 4) return 'rank-medium' // 3-4 оранжевая
+	return 'rank-high' // 5 красная
+}
+
+const getSourceBadgeColor = (source: string) => {
+	const s = source.toUpperCase()
+	if (s.includes('INTERFAX')) return 'bg-[#0099CC] text-white'
+	if (s.includes('TASS')) return 'bg-[#1D2B64] text-white'
+	return 'bg-neutral-200 text-neutral-700'
+}
+
+interface NewsFeedCardProps {
+	item: NewsFeedItem
+	index: number
+	onDiscussWithAi: (item: NewsFeedItem) => void
+}
+
+export const NewsFeedCard = ({
+	item,
+	index,
+	onDiscussWithAi,
+}: NewsFeedCardProps) => {
+	const [menuOpen, setMenuOpen] = useState(false)
+	const menuRef = useRef<HTMLDivElement>(null)
+	const badge = STATUS_BADGE_MAP[item.status]
+
+	useEffect(() => {
+		const handleClickOutside = (e: MouseEvent) => {
+			if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+				setMenuOpen(false)
+			}
+		}
+		if (menuOpen) document.addEventListener('mousedown', handleClickOutside)
+		return () => document.removeEventListener('mousedown', handleClickOutside)
+	}, [menuOpen])
+
+	return (
+		<motion.article
+			initial={{ opacity: 0, y: 18 }}
+			whileInView={{ opacity: 1, y: 0 }}
+			viewport={{ once: true, amount: 0.15 }}
+			transition={{
+				duration: 0.35,
+				delay: index * 0.06, // стаггер при появлении
+				ease: [0.22, 1, 0.36, 1],
+			}}
+			className='news-feed-card'
+		>
+			{/* Левая часть: превью новости или дефолтная красная плашка ОКО */}
+			<a
+				href={item.url}
+				target='_blank'
+				rel='noopener noreferrer'
+				className='w-full sm:w-[150px] h-[88px] rounded-xl overflow-hidden shrink-0 block no-underline'
+			>
+				{item.imageUrl ? (
+					<img
+						src={item.imageUrl}
+						alt={item.title}
+						className='w-full h-full object-cover transition-transform duration-300 hover:scale-105'
+					/>
+				) : (
+					<img
+						src={okoLogoCard}
+						alt='A'
+						className='w-full h-full object-cover transition-transform duration-300 hover:scale-105'
+					/>
+				)}
+			</a>
+
+			{/* Центральная часть: Заголовок + нижняя инфо-панель */}
+			<div className='flex-1 flex flex-col justify-between min-w-0 py-0.5'>
+				{/* Заголовок-ссылка на первоисточник */}
+				<a
+					href={item.url}
+					target='_blank'
+					rel='noopener noreferrer'
+					className='no-underline group inline-flex items-baseline gap-1 text-[#222224] hover:text-[#EF3124] transition-colors'
+				>
+					<h3 className='text-[16px] font-semibold'>
+						{item.title}
+						<ArrowUpRight className='inline-block w-4 h-4 ml-1 mb-2 translate-y-[2px] text-neutral-700 group-hover:text-[#EF3124] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform' />
+					</h3>
+				</a>
+
+				{/* Нижняя информационная строка: СМИ, время, статус, ранг */}
+				<div className='flex flex-wrap items-center gap-x-2 gap-y-1.5 mt-3 text-xs'>
+					{/* Иконка + название СМИ */}
+					<div className='inline-flex items-center gap-1.5 font-semibold text-[#222224]'>
+						{item.sourceLogo ? (
+							<img
+								src={item.sourceLogo}
+								alt={item.source}
+								className='w-4 h-4 rounded-full object-contain'
+							/>
+						) : (
+							<span
+								className={cn(
+									'w-4 h-4 rounded-full inline-flex items-center justify-center text-[9px] font-bold',
+									getSourceBadgeColor(item.source),
+								)}
+							>
+								{item.source.charAt(0)}
+							</span>
+						)}
+						<span className='tracking-tight text-[11px] uppercase'>
+							{item.source}
+						</span>
+					</div>
+
+					<span className='text-neutral-300'>•</span>
+
+					{/* Дата и время */}
+					<span className='text-neutral-400 text-[11px]'>
+						{item.publishedAt}
+					</span>
+
+					<span className='text-neutral-300'>•</span>
+
+					{/* Плашка статуса */}
+					<span
+						className={cn('badge-base text-[11px] py-0 px-2', badge.className)}
+					>
+						{badge.label}
+					</span>
+
+					{/* Кружок ранга (если новость проанализирована) */}
+					{typeof item.rank === 'number' && (
+						<>
+							<span className='text-neutral-300'>•</span>
+							<span
+								title={`Важность: ${item.rank} из 5`}
+								className={cn('rank-circle', getRankCircleClass(item.rank))}
+							>
+								{item.rank}
+							</span>
+						</>
+					)}
+				</div>
+			</div>
+
+			{/* Правая колонка: Меню (сверху) + Кнопка "ai ↗" (снизу) */}
+			<div className='flex sm:flex-col items-end justify-between shrink-0'>
+				{/* Кнопка меню ••• */}
+				<div className='relative' ref={menuRef}>
+					<button
+						type='button'
+						onClick={() => setMenuOpen(prev => !prev)}
+						className='rounded-full px-1 text-neutral-500 bg-[#EFEFEF] hover:text-[#222224] hover:bg-neutral-100 transition-colors cursor-pointer'
+					>
+						<MoreHorizontal className='w-6 h-6 -mt-1 -mb-1' />
+					</button>
+
+					{menuOpen && (
+						<div className='absolute right-0 top-7 z-20 w-44 rounded-xl bg-white shadow-lg border border-neutral-200/80 py-1 text-xs text-[#222224]'>
+							<button
+								type='button'
+								onClick={() => setMenuOpen(false)}
+								className='w-full text-left px-3 py-2 hover:bg-neutral-100 transition-colors cursor-pointer'
+							>
+								Скрыть из ленты
+							</button>
+							<button
+								type='button'
+								onClick={() => setMenuOpen(false)}
+								className='w-full text-left px-3 py-2 hover:bg-neutral-100 transition-colors cursor-pointer'
+							>
+								Отметить как важное
+							</button>
+						</div>
+					)}
+				</div>
+
+				{/* Кнопка отправки новости в чат с ИИ */}
+				<button
+					type='button'
+					onClick={() => onDiscussWithAi(item)}
+					className='btn-ai-mini'
+					title='Подготовить резюме по этой новости с ИИ'
+				>
+					<span>ai</span>
+					<ArrowUpRight className='w-3 h-3' />
+				</button>
+			</div>
+		</motion.article>
+	)
+}

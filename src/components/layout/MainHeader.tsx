@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { Zap, User } from 'feather-icons-react'
+import { Zap, User, TrendingUp } from 'feather-icons-react'
 import { cn } from '@/lib/utils'
 import okoLogo from '@/assets/oko-logo.svg'
 import okoLogoBlack from '@/assets/oko-logo-black.svg'
@@ -23,12 +23,20 @@ export const MainHeader = () => {
 					<img src={okoLogoBlack} alt='oko' className='w-4' /> око ai
 				</NavLink>
 				<NavLink
-					to='/news'
+					to='/feed'
 					className={({ isActive }) =>
 						cn('nav-pill', isActive ? 'nav-pill-active' : 'nav-pill-inactive')
 					}
 				>
-					<Zap className='w-5' /> новости и советы
+					<Zap className='w-5' /> новости
+				</NavLink>
+				<NavLink
+					to='/analytics'
+					className={({ isActive }) =>
+						cn('nav-pill', isActive ? 'nav-pill-active' : 'nav-pill-inactive')
+					}
+				>
+					<TrendingUp className='w-5' /> аналитика
 				</NavLink>
 				<NavLink
 					to='/profile'

@@ -1,5 +1,5 @@
 // import axios from 'axios';
-import type { NewsSummaryResponse } from '@/types/analytics'
+import type { NewsSummaryResponse } from '@/types/news'
 
 export const MOCK_SUMMARY_DATA: NewsSummaryResponse = {
 	calculatedAt: '14.10.26 - 10:00',

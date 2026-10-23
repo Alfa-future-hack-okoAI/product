@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ChevronDown } from 'feather-icons-react'
-import type { HighlightItem, ImpactStatus } from '@/types/analytics'
+import type { HighlightItem, ImpactStatus } from '@/types/news'
 import { cn } from '@/lib/utils'
 
 const STATUS_MAP: Record<ImpactStatus, { label: string; className: string }> = {
 	high_risk: { label: 'высокий риск', className: 'badge-risk' },
 	opportunity: { label: 'возможность', className: 'badge-opportunity' },
 	unaccounted: { label: 'не учтено', className: 'badge-unaccounted' },
+	not_analyzed: { label: 'не учтено', className: 'badge-unaccounted' },
 }
 
 interface HighlightCardProps {

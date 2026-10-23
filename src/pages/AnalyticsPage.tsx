@@ -1,9 +1,9 @@
 import { useEffect, useState, useMemo } from 'react'
-import type { FilterStatus, NewsSummaryResponse } from '@/types/analytics'
+import type { FilterStatus, NewsSummaryResponse } from '@/types/news'
 import { fetchNewsSummary } from '@/services/analyticsService'
 import { HighlightCard } from '@/components/analytics/HighlightCard'
 import { cn } from '@/lib/utils'
-import okoLogo from '@/assets/oko-logo.svg' // путь к твоей иконке ОКО
+import okoLogoAi from '@/assets/oko-logo-ai.svg'
 
 const FILTER_TABS: { key: FilterStatus; label: string }[] = [
 	{ key: 'all', label: 'все' },
@@ -35,9 +35,9 @@ export const AnalyticsSummaryPage = () => {
 				{/* Верхний блок: Аналитика компании */}
 				<section className='summary-section flex flex-col gap-2'>
 					<div className='flex items-center justify-between'>
-						<h1 className='text-base font-semibold text-[#222224]'>
+						<h2 className='text-base font-semibold text-[#222224]'>
 							Аналитика компании
-						</h1>
+						</h2>
 						<span className='px-3 py-1 rounded-full bg-[#F2F3F5] text-[#222224] text-xs font-medium'>
 							{data.calculatedAt}
 						</span>
@@ -100,7 +100,7 @@ export const AnalyticsSummaryPage = () => {
 					{/* Шапка с фильтрами и кнопкой "обсудить с ии" */}
 					<div className='flex flex-wrap items-center justify-between gap-4 mb-5'>
 						<div className='flex flex-wrap items-center gap-2'>
-							<h2 className='text-lg font-semibold text-[#222224] mr-2'>
+							<h2 className='font-semibold text-[#222224] mr-2'>
 								Самое важное
 							</h2>
 							{FILTER_TABS.map(tab => (
@@ -119,21 +119,24 @@ export const AnalyticsSummaryPage = () => {
 								</button>
 							))}
 						</div>
-
-						<button
-							type='button'
-							onClick={() => {
-								// Роутинг в /ai или вызов POST /api/ai/chat
-							}}
-							className='inline-flex items-center gap-1.5 px-3 py-0.5 rounded-xl bg-[#FFFFFF] border border-[#EF3124] text-[#EF3124] text-base font-medium transition-all duration-200 hover:bg-[#EF3124]/10 hover:shadow-[0_0_20px_0_rgba(239,49,36,0.25)] cursor-pointer'
-						>
-							<img
-								src={okoLogo}
-								alt=''
-								className='w-3.5 h-3.5 object-contain'
-							/>
-							<span>обсудить с ии</span>
-						</button>
+						<div className='ai-button-container'>
+							<button
+								type='button'
+								onClick={() => {
+									// Роутинг в /ai или вызов POST /api/ai/chat
+								}}
+								className='ai-button'
+							>
+								<img
+									src={okoLogoAi}
+									alt=''
+									className='w-3.5 h-3.5 object-contain shrink-0'
+								/>
+								<span className='bg-oko-gradient bg-clip-text text-transparent font-medium leading-normal'>
+									обсудить с ии
+								</span>
+							</button>
+						</div>
 					</div>
 
 					{/* Список карточек аналитики */}
