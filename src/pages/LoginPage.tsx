@@ -83,6 +83,10 @@ export const LoginPage = () => {
 				</button>
 				{/* Регистрации в Account-Service нет: пользователи загружены из данных
 				    организаторов, пароли — в fixtures/generated/users_credentials.csv */}
+				<p className='text-xs text-neutral-500'>
+					Демо-стенд: телефон и пароль пользователя — в файле
+					Account-Service/fixtures/generated/users_credentials.csv
+				</p>
 				<p className='text-sm text-neutral-500 leading-tight text-[12px]'>
 					При входе вы соглашаетесь на обработку
 					<br />
