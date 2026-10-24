@@ -1,4 +1,5 @@
 import { apiClient } from './apiClient'
+import type { MlContext } from './session'
 
 // Чат «Око AI»: POST /api/ai/chat (ML-сервис), форма — front-api.md.
 
@@ -26,12 +27,15 @@ export interface ChatReply {
 	}
 }
 
-export const sendChatMessage = async (params: {
-	companyId: string
-	message: string
-	role?: string
-	contextFeedItemId?: string
-}): Promise<ChatReply> => {
-	const { data } = await apiClient.post<ChatReply>('/api/ai/chat', params)
+export const sendChatMessage = async (
+	ctx: MlContext,
+	message: string,
+	contextFeedItemId?: string,
+): Promise<ChatReply> => {
+	const { data } = await apiClient.post<ChatReply>('/api/ai/chat', {
+		...ctx,
+		message,
+		contextFeedItemId,
+	})
 	return data
 }

@@ -54,3 +54,21 @@ export const clearSession = () => {
 
 export const activeCompany = (s: Session | null = loadSession()) =>
 	s?.companies.find(c => c.id === s.activeCompanyId) ?? s?.companies[0] ?? null
+
+// С чем идём в ML-сервис: U_* активной компании, должность пользователя в ней
+// (от неё пороги и порядок блоков) и UUID пользователя — под ним ML хранит
+// его профиль показа: скрытые и отмеченные новости, веса тем.
+export interface MlContext {
+	companyId: string
+	role?: string
+	userId?: string
+}
+
+export const mlContext = (
+	s: Session | null = loadSession(),
+): MlContext | null => {
+	const c = activeCompany(s)
+	return s && c
+		? { companyId: c.externalId, role: c.role, userId: s.user.id }
+		: null
+}

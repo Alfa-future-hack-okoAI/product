@@ -1,5 +1,6 @@
 import { apiClient } from './apiClient'
 import { formatDateTime } from '@/lib/format'
+import type { MlContext } from './session'
 import type { NewsSummaryResponse, TimePeriod } from '@/types/news'
 
 export const MOCK_SUMMARY_DATA: NewsSummaryResponse = {
@@ -99,17 +100,22 @@ const USE_MOCKS = import.meta.env.VITE_USE_MOCKS === '1'
 
 // Сводка «самое важное»: GET /api/news/summary (ML-сервис).
 export const fetchNewsSummary = async (
-	companyId: string,
+	ctx: MlContext,
 	period: TimePeriod = '24h',
-	role?: string,
 ): Promise<NewsSummaryResponse> => {
 	if (USE_MOCKS) return MOCK_SUMMARY_DATA
-	const { data } = await apiClient.get<NewsSummaryResponse>('/api/news/summary', {
-		params: { companyId, period, role },
-	})
+	const { data } = await apiClient.get<NewsSummaryResponse>(
+		'/api/news/summary',
+		{
+			params: { ...ctx, period },
+		},
+	)
 	return {
 		...data,
 		calculatedAt: formatDateTime(data.calculatedAt),
-		highlights: data.highlights.map(h => ({ ...h, publishedAt: formatDateTime(h.publishedAt) })),
+		highlights: data.highlights.map(h => ({
+			...h,
+			publishedAt: formatDateTime(h.publishedAt),
+		})),
 	}
 }
