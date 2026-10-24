@@ -1,8 +1,11 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ChevronDown } from 'feather-icons-react'
 import type { HighlightItem, ImpactStatus } from '@/types/news'
 import { cn } from '@/lib/utils'
+import { CardEvidence } from './CardEvidence'
+import { CardFeedback } from './CardFeedback'
 
 const STATUS_MAP: Record<ImpactStatus, { label: string; className: string }> = {
 	high_risk: { label: 'высокий риск', className: 'badge-risk' },
@@ -17,14 +20,29 @@ interface HighlightCardProps {
 
 export const HighlightCard = ({ item }: HighlightCardProps) => {
 	const [isExpanded, setIsExpanded] = useState(false)
+	const navigate = useNavigate()
 	const badge = STATUS_MAP[item.status]
 	const hasDetails = Boolean(item.details)
+	const hypotheses = item.details?.reasoningBasis.hypotheses ?? []
 
 	return (
 		<div className='highlight-card'>
 			{/* Верхняя строка: бейдж статуса + дата */}
 			<div className='flex items-center justify-between gap-2 mb-3'>
-				<span className={cn('badge-base', badge.className)}>{badge.label}</span>
+				<span className='flex items-center gap-2'>
+					<span className={cn('badge-base', badge.className)}>
+						{badge.label}
+					</span>
+					{/* Модель была недоступна: карточка собрана правилами из цитат, без выводов модели */}
+					{item.generatedBy === 'rules' && (
+						<span
+							className='badge-base bg-[#EFEFEF] text-[#6C6C6C] border-none text-xs'
+							title='Модель была недоступна: факты и позиция банка — дословные цитаты, последствия не оценены'
+						>
+							без модели
+						</span>
+					)}
+				</span>
 				<span className='badge-base bg-[#EFEFEF] border-none text-[#6C6C6C] text-xs'>
 					{item.publishedAt}
 				</span>
@@ -104,22 +122,53 @@ export const HighlightCard = ({ item }: HighlightCardProps) => {
 										<p className='text-sm leading-relaxed'>
 											{item.details.bankAssessment.opinion}
 										</p>
+										{item.details.bankAssessment.referenceDocument && (
+											<p className='mt-1 text-xs text-neutral-500'>
+												{item.details.bankAssessment.referenceDocument}
+											</p>
+										)}
 									</div>
 
 									{/* 6. Гипотезы, не подтверждённые источником */}
-									{item.details.reasoningBasis.hypotheses && (
+									{hypotheses.length > 0 && (
 										<div className='detail-box'>
 											<h4 className='font-semibold text-base mb-1.5'>
 												гипотезы, не подтверждённые источником
 											</h4>
 											<ul className='list-disc pl-5 space-y-1 text-sm leading-relaxed'>
-												{item.details.reasoningBasis.hypotheses.map(
-													(hyp, idx) => (
-														<li key={idx}>{hyp}</li>
-													),
-												)}
+												{hypotheses.map((hyp, idx) => (
+													<li key={idx}>{hyp}</li>
+												))}
 											</ul>
 										</div>
+									)}
+
+									{/* 7. Источники с цитатами и учтённые данные компании */}
+									<CardEvidence
+										companyFeatures={
+											item.details.reasoningBasis.companyFeatures
+										}
+										citations={item.details.citations ?? []}
+									/>
+
+									<div className='flex flex-wrap items-center justify-between gap-2'>
+										<CardFeedback cardId={item.id} />
+										<button
+											type='button'
+											onClick={() =>
+												navigate(
+													`/ai?contextFeedItemId=${encodeURIComponent(item.relatedFeedItemId)}&title=${encodeURIComponent(item.whatHappened)}`,
+												)
+											}
+											className='text-xs text-[#900013] hover:underline cursor-pointer'
+										>
+											обсудить с ии ↗
+										</button>
+									</div>
+									{item.disclaimer && (
+										<p className='text-[11px] text-neutral-400'>
+											{item.disclaimer}
+										</p>
 									)}
 								</div>
 							</motion.div>
