@@ -1,5 +1,7 @@
-// import { apiClient } from './apiClient';
-import type { ProfileCompanyResponse } from '@/types/profile'
+import { ACCOUNT_API, apiClient } from './apiClient'
+import { requestAiPreparation } from './authService'
+import { loadSession, saveSession } from './session'
+import type { ProfileCompanyResponse, UserRole } from '@/types/profile'
 
 export const MOCK_PROFILE_DATA: ProfileCompanyResponse = {
 	user: {
@@ -15,7 +17,7 @@ export const MOCK_PROFILE_DATA: ProfileCompanyResponse = {
 		id: 'SYNTH_U_100234',
 		name: 'ООО “Продажа Говна Магнитогорск”',
 		inn: '7736050003',
-		registrationDate: '2 августа 2002 (24 г.)',
+		registrationDate: 'рег. 2 августа 2002 (24 г.)',
 		city: 'Нижний Новгород',
 		region: 'Нижегородская обл.',
 		orgType: 'ООО',
@@ -73,20 +75,159 @@ export const MOCK_PROFILE_DATA: ProfileCompanyResponse = {
 	],
 }
 
-// GET /api/profile/company/{companyId}
+const USE_MOCKS = import.meta.env.VITE_USE_MOCKS === '1'
+
+// Карточка компании из Account-Service: GET /api/account-service/companies/{id}.
+// Поля — как в его README (CompanyForUser); здесь только то, что нужно экрану.
+interface AccountCompany {
+	id: string
+	external_id: string
+	name: string
+	role: string
+	profile: {
+		org_type: string | null
+		okfs_name: string | null
+		company_age_years_gradation: string | null
+		mainokved_name: string | null
+		amount_workers_fns_gradation: string | null
+		amount_workers_spark_gradation: string | null
+		fts_country_name: string | null
+		revenue_company: string | null
+		group_id: string | null
+		city: string | null
+		region: string | null
+		global_sector: string | null
+	}
+	business_profile: {
+		sales_model: string | null
+		primary_sales_channel: string | null
+		key_vulnerability: string | null
+		seasonality: string | null
+		ceo_goal: string | null
+	}
+}
+
+// Должность из Account-Service → код роли экрана (front-api.md).
+const ROLE_CODES: Record<string, UserRole> = {
+	'собственник бизнеса': 'OWNER',
+	'генеральный директор': 'CEO',
+	'финансовый директор': 'CFO',
+	'главный бухгалтер': 'CHIEF_ACCOUNTANT',
+	'руководитель казначейства': 'TREASURER',
+	'другие руководители': 'TOP_MANAGER',
+}
+
+// Расшифровки кодов бизнес-профиля — из README Account-Service (BusinessProfile).
+const SALES_MODEL: Record<string, string> = {
+	B2B: 'бизнесу',
+	B2C: 'физическим лицам',
+	B2G: 'государственным заказчикам',
+}
+const SALES_CHANNEL: Record<string, string> = { marketplace: 'маркетплейс' }
+const SEASONALITY: Record<string, string> = {
+	Steady_Year: 'спрос круглый год',
+	'Summer/Spring_Peak': 'пик весной и летом',
+	'Winter/Autumn_Peak': 'пик осенью и зимой',
+}
+const GOALS: Record<string, string> = {
+	Aggressive_Growth_Scaling: 'активный рост и масштабирование',
+	Maintaining_Market_Position_Cost_Optimization:
+		'удержание позиций и оптимизация затрат',
+	Achieving_Profitability_Resolving_Cash_Flow_Issues:
+		'выход на прибыльность и решение проблем с денежным потоком',
+}
+const VULNERABILITIES: Record<string, string> = {
+	Import_Exchange_Rate: 'зависимость от импорта и курса валют',
+	High_Reliance_Loans_Leasing: 'высокая зависимость от кредитов и лизинга',
+}
+const ORG_TYPES: Record<string, string> = { КОММ_ОРГ: 'коммерческая организация' }
+
+const NO_DATA = 'нет данных'
+
+const decode = (codes: Record<string, string>, v: string | null, fallback: string) =>
+	(v && codes[v]) || v || fallback
+
+// GET /api/profile/company/{companyId} из front-api.md собирается на фронтенде
+// из двух ответов Account-Service: /users/me (сохранён в сессии при входе)
+// и /companies/{id}. companyId — UUID компании в Account-Service.
 export const fetchCompanyProfile = async (
 	companyId: string,
 ): Promise<ProfileCompanyResponse> => {
-	// Когда подключишь бэкенд:
-	// const { data } = await apiClient.get<ProfileCompanyResponse>(`/api/profile/company/${companyId}`);
-	// return data;
-
-	return Promise.resolve(MOCK_PROFILE_DATA)
+	if (USE_MOCKS) return MOCK_PROFILE_DATA
+	const session = loadSession()
+	if (!session) throw new Error('Нет сессии')
+	const { data: c } = await apiClient.get<AccountCompany>(
+		`${ACCOUNT_API}/companies/${companyId}`,
+	)
+	const p = c.profile
+	const b = c.business_profile
+	return {
+		user: {
+			id: session.user.externalId,
+			fullName: session.user.fullName,
+			phone: session.user.phone,
+			role: ROLE_CODES[c.role] ?? 'TOP_MANAGER',
+			roleTitle: c.role,
+			city: session.user.city,
+		},
+		activeCompany: {
+			id: c.id,
+			name: c.name,
+			// ИНН в обезличенных данных нет: показываем идентификатор из датасета
+			inn: c.external_id,
+			registrationDate: p.company_age_years_gradation
+				? `возраст ${p.company_age_years_gradation} лет`
+				: NO_DATA,
+			city: p.city ?? NO_DATA,
+			region: p.region ?? NO_DATA,
+			orgType: decode(ORG_TYPES, p.org_type, NO_DATA),
+			ownershipType: p.okfs_name?.toLowerCase() ?? NO_DATA,
+			companyGroup: p.group_id ? 'входит в группу компаний' : null,
+		},
+		availableCompanies: session.companies.map(x => ({
+			id: x.id,
+			name: x.name,
+			inn: x.externalId,
+		})),
+		metrics: {
+			okvedNames: [p.mainokved_name, p.global_sector].filter(
+				(x): x is string => Boolean(x),
+			),
+			businessModel: b.sales_model ?? '—',
+			businessModelDescription: decode(SALES_MODEL, b.sales_model, 'не указана'),
+			headcount:
+				p.amount_workers_fns_gradation ?? p.amount_workers_spark_gradation ?? '—',
+			headcountCategory: 'сотрудников',
+			geography: p.region ?? '—',
+			ftsCountryName: p.fts_country_name,
+			geographyDescription: p.city ?? '',
+			seasonality: decode(SEASONALITY, b.seasonality, 'не указана'),
+			salesChannel: decode(SALES_CHANNEL, b.primary_sales_channel, 'не указан'),
+			revenue: p.revenue_company === null ? null : Number(p.revenue_company),
+			// Этих показателей в данных организаторов нет
+			netProfit: null,
+			operatingExpenses: null,
+			costOfSales: null,
+			netProfitMargin: null,
+			ltv: null,
+			operatingCashFlow: null,
+			currentLiquidityRatio: null,
+			payrollShare: null,
+			cac: null,
+			goal: decode(GOALS, b.ceo_goal, 'не указана'),
+		},
+		vulnerabilities: b.key_vulnerability
+			? [decode(VULNERABILITIES, b.key_vulnerability, '')]
+			: [],
+	}
 }
 
-// PATCH /api/profile/company/{companyId}
+// Смена активной компании: запоминается в сессии браузера (отдельной ручки
+// в Account-Service нет — компания передаётся в каждом запросе), и ML получает
+// заявку на подготовку карточек под эту компанию.
 export const switchActiveCompany = async (companyId: string) => {
-	// const { data } = await apiClient.patch(`/api/profile/company/${companyId}`, { activeCompanyId: companyId });
-	// return data;
-	return Promise.resolve({ activeCompanyId: companyId })
+	const session = loadSession()
+	if (session) saveSession({ ...session, activeCompanyId: companyId })
+	void requestAiPreparation(companyId)
+	return { activeCompanyId: companyId }
 }

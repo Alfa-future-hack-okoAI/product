@@ -20,8 +20,12 @@ export const metricItemVariants: Variants = {
 	},
 }
 
-export const formatCurrency = (val: number) =>
-	`${val.toLocaleString('ru-RU')} ₽`
+export const formatCurrency = (val: number | null) =>
+	val === null ? 'нет данных' : `${val.toLocaleString('ru-RU')} ₽`
+
+// Проценты и коэффициенты: null — показателя нет в данных
+export const formatValue = (val: number | null, suffix = '') =>
+	val === null ? 'нет данных' : `${val}${suffix}`
 
 interface MetricPillProps {
 	icon?: ReactNode

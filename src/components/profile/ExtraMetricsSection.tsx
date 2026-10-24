@@ -14,6 +14,7 @@ import {
 	MetricPill,
 	metricContainerVariants,
 	formatCurrency,
+	formatValue,
 } from './MetricPill'
 
 interface ExtraMetricsSectionProps {
@@ -39,7 +40,7 @@ export const ExtraMetricsSection = ({
 					icon={<Percent className='w-4 h-4 text-[#222224]' />}
 					title='Рентабельность по чистой прибыли'
 					tooltip='Отношение чистой прибыли к выручке (Net Profit Margin).'
-					value={`${metrics.netProfitMargin}%`}
+					value={formatValue(metrics.netProfitMargin, '%')}
 				/>
 				<MetricPill
 					icon={<Box className='w-4 h-4 text-[#222224]' />}
@@ -61,7 +62,7 @@ export const ExtraMetricsSection = ({
 					icon={<Anchor className='w-4 h-4 text-[#222224]' />}
 					title='Коэф. текущей ликвидности'
 					tooltip='Способность компании погашать краткосрочные обязательства оборотными активами.'
-					value={metrics.currentLiquidityRatio}
+					value={formatValue(metrics.currentLiquidityRatio)}
 				/>
 			</div>
 
@@ -72,7 +73,7 @@ export const ExtraMetricsSection = ({
 					icon={<PieChart className='w-4 h-4 text-[#222224]' />}
 					title='Доля ФОТ'
 					tooltip='Доля фонда оплаты труда в структуре расходов компании.'
-					value={`${metrics.payrollShare}%`}
+					value={formatValue(metrics.payrollShare, '%')}
 				/>
 				<MetricPill
 					className='md:col-span-3'

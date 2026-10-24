@@ -10,7 +10,7 @@ export interface UserProfile {
 	id: string
 	fullName: string
 	phone: string
-	birthDate: string
+	birthDate?: string // в данных организаторов даты рождения нет
 	role: UserRole
 	roleTitle?: string // Например, "Финансовый директор"
 	city?: string // Например, "г. Москва"
@@ -43,17 +43,17 @@ export interface CompanyMetrics {
 	seasonality: string
 	salesChannel: string
 
-	// Финансовые показатели
-	revenue: number
-	netProfit: number
-	operatingExpenses: number
-	costOfSales: number
-	netProfitMargin: number
-	ltv: number
-	operatingCashFlow: number
-	currentLiquidityRatio: number
-	payrollShare: number
-	cac: number
+	// Финансовые показатели; null — показателя нет в данных
+	revenue: number | null
+	netProfit: number | null
+	operatingExpenses: number | null
+	costOfSales: number | null
+	netProfitMargin: number | null
+	ltv: number | null
+	operatingCashFlow: number | null
+	currentLiquidityRatio: number | null
+	payrollShare: number | null
+	cac: number | null
 	goal: string
 }
 

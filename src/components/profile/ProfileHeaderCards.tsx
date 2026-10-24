@@ -12,6 +12,7 @@ import type {
 	UserProfile,
 } from '@/types/profile'
 import { cn } from '@/lib/utils'
+import { logout } from '@/services/authService'
 
 interface ProfileHeaderCardsProps {
 	user: UserProfile
@@ -90,7 +91,7 @@ export const ProfileHeaderCards = ({
 									>
 										<span className='font-medium'>{comp.name}</span>
 										<span className='text-xs text-neutral-400'>
-											ИНН {comp.inn}
+											ID {comp.inn}
 										</span>
 									</button>
 								))}
@@ -154,7 +155,7 @@ export const ProfileHeaderCards = ({
 				{/* Средняя строка: ИНН + плашка "группа компаний" (только если есть) */}
 				<div className='flex flex-wrap items-center justify-between gap-2 my-2.5'>
 					<span className='text-sm text-neutral-500'>
-						ИНН {activeCompany.inn}
+						ID {activeCompany.inn}
 					</span>
 
 					{activeCompany.companyGroup && (
@@ -164,7 +165,7 @@ export const ProfileHeaderCards = ({
 
 				{/* Нижняя строка: Дата регистрации + Город/область */}
 				<div className='flex flex-wrap items-center justify-between gap-2 text-sm text-neutral-500'>
-					<span>Рег: {activeCompany.registrationDate}</span>
+					<span>{activeCompany.registrationDate}</span>
 					<span>
 						{activeCompany.city}, {activeCompany.region}
 					</span>
@@ -190,6 +191,7 @@ export const ProfileHeaderCards = ({
 						<button
 							type='button'
 							title='Выйти из аккаунта'
+							onClick={logout}
 							className='w-6 h-6 rounded-full border border-[#EF3124]/40 bg-[#FFE8E6] text-[#222224] inline-flex items-center justify-center hover:bg-[#FFD5D1] transition-colors cursor-pointer'
 						>
 							<LogOut className='w-3 h-3' />

@@ -4,33 +4,29 @@ import {
 	fetchCompanyProfile,
 	switchActiveCompany,
 } from '@/services/profileService'
+import { activeCompany } from '@/services/session'
 import { ProfileHeaderCards } from '@/components/profile/ProfileHeaderCards'
 import { MetricsGrid } from '@/components/profile/MetricsGrid'
 
 export const ProfilePage = () => {
 	const [data, setData] = useState<ProfileCompanyResponse | null>(null)
 
+	const [error, setError] = useState<string | null>(null)
+
 	useEffect(() => {
-		fetchCompanyProfile('SYNTH_U_100234').then(setData)
+		const company = activeCompany()
+		if (!company) return
+		fetchCompanyProfile(company.id)
+			.then(setData)
+			.catch(() => setError('Не удалось загрузить профиль: Account-Service недоступен'))
 	}, [])
 
 	const handleSelectCompany = async (companyId: string) => {
 		await switchActiveCompany(companyId)
-		const updated = await fetchCompanyProfile(companyId)
-		const picked = updated.availableCompanies.find(c => c.id === companyId)
-		if (picked) {
-			setData({
-				...updated,
-				activeCompany: {
-					...updated.activeCompany,
-					id: picked.id,
-					name: picked.name,
-					inn: picked.inn,
-				},
-			})
-		}
+		setData(await fetchCompanyProfile(companyId))
 	}
 
+	if (error) return <p className='text-sm text-[#EF3124]'>{error}</p>
 	if (!data) return null
 
 	return (
