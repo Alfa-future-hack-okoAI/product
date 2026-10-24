@@ -1,7 +1,13 @@
 import { ACCOUNT_API, apiClient } from './apiClient'
 import { requestAiPreparation } from './authService'
 import { loadSession, saveSession } from './session'
-import type { ProfileCompanyResponse, UserRole } from '@/types/profile'
+import type {
+	BusinessProfile,
+	ProfileCompanyResponse,
+	UserRole,
+} from '@/types/profile'
+
+export type { BusinessProfile }
 
 export const MOCK_PROFILE_DATA: ProfileCompanyResponse = {
 	user: {
@@ -98,13 +104,7 @@ interface AccountCompany {
 		region: string | null
 		global_sector: string | null
 	}
-	business_profile: {
-		sales_model: string | null
-		primary_sales_channel: string | null
-		key_vulnerability: string | null
-		seasonality: string | null
-		ceo_goal: string | null
-	}
+	business_profile: BusinessProfile
 }
 
 // Должность из Account-Service → код роли экрана (front-api.md).
@@ -140,6 +140,37 @@ const VULNERABILITIES: Record<string, string> = {
 	Import_Exchange_Rate: 'зависимость от импорта и курса валют',
 	High_Reliance_Loans_Leasing: 'высокая зависимость от кредитов и лизинга',
 }
+const TAX_REGIMES: Record<string, string> = {
+	OSNO: 'общая система (ОСНО)',
+	USN: 'упрощённая (УСН)',
+	ESXH: 'сельхозналог (ЕСХН)',
+	PSN: 'патентная (ПСН)',
+	NPD: 'налог на профессиональный доход',
+	AUSN: 'автоматизированная УСН',
+}
+
+// Поля формы бизнес-профиля: допустимые значения — ровно enum Account-Service
+export const BUSINESS_PROFILE_FIELDS: {
+	key: keyof BusinessProfile
+	title: string
+	options: Record<string, string>
+}[] = [
+	{ key: 'sales_model', title: 'Кому продаёт компания', options: SALES_MODEL },
+	{
+		key: 'primary_sales_channel',
+		title: 'Основной канал продаж',
+		options: SALES_CHANNEL,
+	},
+	{ key: 'tax_regime', title: 'Налоговый режим', options: TAX_REGIMES },
+	{ key: 'seasonality', title: 'Сезонность спроса', options: SEASONALITY },
+	{ key: 'ceo_goal', title: 'Цель компании на год', options: GOALS },
+	{
+		key: 'key_vulnerability',
+		title: 'Главная уязвимость',
+		options: VULNERABILITIES,
+	},
+]
+
 const ORG_TYPES: Record<string, string> = {
 	КОММ_ОРГ: 'коммерческая организация',
 }
@@ -227,6 +258,7 @@ export const fetchCompanyProfile = async (
 			cac: null,
 			goal: decode(GOALS, b.ceo_goal, 'не указана'),
 		},
+		businessProfile: b,
 		vulnerabilities: b.key_vulnerability
 			? [decode(VULNERABILITIES, b.key_vulnerability, '')]
 			: [],
@@ -236,6 +268,17 @@ export const fetchCompanyProfile = async (
 // Смена активной компании: запоминается в сессии браузера (отдельной ручки
 // в Account-Service нет — компания передаётся в каждом запросе), и ML получает
 // заявку на подготовку карточек под эту компанию.
+// Сохранить бизнес-профиль: PATCH /companies/{id}. Account сам рассылает
+// CompanyUpdated; заявка на подготовку нужна, чтобы ML пересобрал карточки
+// под новые данные (смысловой ключ подготовки включает контекст компании).
+export const updateBusinessProfile = async (
+	companyId: string,
+	value: BusinessProfile,
+) => {
+	await apiClient.patch(`${ACCOUNT_API}/companies/${companyId}`, value)
+	void requestAiPreparation(companyId)
+}
+
 export const switchActiveCompany = async (companyId: string) => {
 	const session = loadSession()
 	if (session) saveSession({ ...session, activeCompanyId: companyId })

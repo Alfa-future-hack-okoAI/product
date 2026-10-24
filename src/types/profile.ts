@@ -63,4 +63,16 @@ export interface ProfileCompanyResponse {
 	availableCompanies: AvailableCompanyItem[]
 	metrics: CompanyMetrics
 	vulnerabilities: string[]
+	businessProfile?: BusinessProfile // коды как в Account-Service — для формы редактирования
+}
+
+// Шесть полей, которые пользователь дополняет сам (BusinessProfile в README
+// Account-Service); null — не указано
+export interface BusinessProfile {
+	sales_model: string | null
+	primary_sales_channel: string | null
+	tax_regime: string | null
+	key_vulnerability: string | null
+	seasonality: string | null
+	ceo_goal: string | null
 }

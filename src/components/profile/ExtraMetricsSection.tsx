@@ -36,52 +36,64 @@ export const ExtraMetricsSection = ({
 		>
 			{/* Ряд 1: Рентабельность и LTV */}
 			<div className='grid grid-cols-1 md:grid-cols-2 gap-3.5'>
-				<MetricPill
-					icon={<Percent className='w-4 h-4 text-[#222224]' />}
-					title='Рентабельность по чистой прибыли'
-					tooltip='Отношение чистой прибыли к выручке (Net Profit Margin).'
-					value={formatValue(metrics.netProfitMargin, '%')}
-				/>
-				<MetricPill
-					icon={<Box className='w-4 h-4 text-[#222224]' />}
-					title='LTV'
-					tooltip='Пожизненная ценность клиента (Lifetime Value).'
-					value={formatCurrency(metrics.ltv)}
-				/>
+				{metrics.netProfitMargin !== null && (
+					<MetricPill
+						icon={<Percent className='w-4 h-4 text-[#222224]' />}
+						title='Рентабельность по чистой прибыли'
+						tooltip='Отношение чистой прибыли к выручке (Net Profit Margin).'
+						value={formatValue(metrics.netProfitMargin, '%')}
+					/>
+				)}
+				{metrics.ltv !== null && (
+					<MetricPill
+						icon={<Box className='w-4 h-4 text-[#222224]' />}
+						title='LTV'
+						tooltip='Пожизненная ценность клиента (Lifetime Value).'
+						value={formatCurrency(metrics.ltv)}
+					/>
+				)}
 			</div>
 
 			{/* Ряд 2: Операционный денежный поток и Коэф. текущей ликвидности */}
 			<div className='grid grid-cols-1 md:grid-cols-2 gap-3.5'>
-				<MetricPill
-					icon={<RefreshCw className='w-4 h-4 text-[#222224]' />}
-					title='Операционный денежный поток'
-					tooltip='Объем денежных средств от основной деятельности (Operating Cash Flow).'
-					value={formatCurrency(metrics.operatingCashFlow)}
-				/>
-				<MetricPill
-					icon={<Anchor className='w-4 h-4 text-[#222224]' />}
-					title='Коэф. текущей ликвидности'
-					tooltip='Способность компании погашать краткосрочные обязательства оборотными активами.'
-					value={formatValue(metrics.currentLiquidityRatio)}
-				/>
+				{metrics.operatingCashFlow !== null && (
+					<MetricPill
+						icon={<RefreshCw className='w-4 h-4 text-[#222224]' />}
+						title='Операционный денежный поток'
+						tooltip='Объем денежных средств от основной деятельности (Operating Cash Flow).'
+						value={formatCurrency(metrics.operatingCashFlow)}
+					/>
+				)}
+				{metrics.currentLiquidityRatio !== null && (
+					<MetricPill
+						icon={<Anchor className='w-4 h-4 text-[#222224]' />}
+						title='Коэф. текущей ликвидности'
+						tooltip='Способность компании погашать краткосрочные обязательства оборотными активами.'
+						value={formatValue(metrics.currentLiquidityRatio)}
+					/>
+				)}
 			</div>
 
 			{/* Ряд 3: Доля ФОТ, CAC, Цель */}
 			<div className='grid grid-cols-1 md:grid-cols-12 gap-3.5'>
-				<MetricPill
-					className='md:col-span-3'
-					icon={<PieChart className='w-4 h-4 text-[#222224]' />}
-					title='Доля ФОТ'
-					tooltip='Доля фонда оплаты труда в структуре расходов компании.'
-					value={formatValue(metrics.payrollShare, '%')}
-				/>
-				<MetricPill
-					className='md:col-span-3'
-					icon={<UserPlus className='w-4 h-4 text-[#222224]' />}
-					title='CAC'
-					tooltip='Стоимость привлечения одного нового клиента (Customer Acquisition Cost).'
-					value={formatCurrency(metrics.cac)}
-				/>
+				{metrics.payrollShare !== null && (
+					<MetricPill
+						className='md:col-span-3'
+						icon={<PieChart className='w-4 h-4 text-[#222224]' />}
+						title='Доля ФОТ'
+						tooltip='Доля фонда оплаты труда в структуре расходов компании.'
+						value={formatValue(metrics.payrollShare, '%')}
+					/>
+				)}
+				{metrics.cac !== null && (
+					<MetricPill
+						className='md:col-span-3'
+						icon={<UserPlus className='w-4 h-4 text-[#222224]' />}
+						title='CAC'
+						tooltip='Стоимость привлечения одного нового клиента (Customer Acquisition Cost).'
+						value={formatCurrency(metrics.cac)}
+					/>
+				)}
 				<MetricPill
 					className='md:col-span-6'
 					icon={<Target className='w-4 h-4 text-[#222224]' />}

@@ -3,15 +3,18 @@ import type { ProfileCompanyResponse } from '@/types/profile'
 import {
 	fetchCompanyProfile,
 	switchActiveCompany,
+	updateBusinessProfile,
 } from '@/services/profileService'
 import { activeCompany } from '@/services/session'
 import { ProfileHeaderCards } from '@/components/profile/ProfileHeaderCards'
+import { BusinessProfileModal } from '@/components/profile/BusinessProfileModal'
 import { MetricsGrid } from '@/components/profile/MetricsGrid'
 
 export const ProfilePage = () => {
 	const [data, setData] = useState<ProfileCompanyResponse | null>(null)
 
 	const [error, setError] = useState<string | null>(null)
+	const [editing, setEditing] = useState(false)
 
 	useEffect(() => {
 		const company = activeCompany()
@@ -39,7 +42,19 @@ export const ProfilePage = () => {
 					activeCompany={data.activeCompany}
 					availableCompanies={data.availableCompanies}
 					onSelectCompany={handleSelectCompany}
+					onEditCompany={() => setEditing(true)}
 				/>
+				{editing && data.businessProfile && (
+					<BusinessProfileModal
+						open
+						initial={data.businessProfile}
+						onClose={() => setEditing(false)}
+						onSave={async value => {
+							await updateBusinessProfile(data.activeCompany.id, value)
+							setData(await fetchCompanyProfile(data.activeCompany.id))
+						}}
+					/>
+				)}
 
 				<MetricsGrid
 					metrics={data.metrics}
