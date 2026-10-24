@@ -21,6 +21,8 @@ interface AccountCompanyBrief {
 	external_id: string
 	name: string
 	role: string
+	// missing — профиля компании нет в данных организаторов: ни отрасли, ни выручки
+	profile_status: 'available' | 'missing' | 'conflicting'
 }
 
 export const login = async (
@@ -56,7 +58,13 @@ export const login = async (
 			name: c.name,
 			role: c.role,
 		})),
-		activeCompanyId: companies.items[0]?.id ?? '',
+		// по умолчанию — первая компания с профилем: по компании без профиля
+		// анализировать нечего, а пользователь видел бы пустой экран
+		activeCompanyId:
+			(
+				companies.items.find(c => c.profile_status === 'available') ??
+				companies.items[0]
+			)?.id ?? '',
 	}
 	saveSession(session)
 	if (session.activeCompanyId)
