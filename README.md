@@ -1,6 +1,15 @@
-# Deployment
+# Альфа Око — рабочая сборка
 
 Запуск всего продукта «Альфа Око» одной командой: сбор новостей, пользователи и компании, ML-разбор новостей и фронтенд.
+
+Этот репозиторий — сборка до слияния pull request'ов в репозитории команды:
+
+| Папка | Откуда | Что изменено |
+|---|---|---|
+| корень (`up.sh`, `compose.yaml`) | [Deployment](https://github.com/Alfa-future-hack-okoAI/Deployment), ветка `integration` | всё новое: в Deployment был только README |
+| `frontend/` | [frontend](https://github.com/Alfa-future-hack-okoAI/frontend), ветка `integration` (история коммитов сохранена) | заглушки заменены запросами к Account-Service и ML-сервису, чат, вход |
+
+News-Collector-Service, Account-Service и ML-сервис используются без изменений, из веток `dev`: `up.sh` клонирует их рядом с этой папкой. После слияния PR этот репозиторий не нужен — то же делает Deployment.
 
 ## Запуск
 
@@ -8,11 +17,11 @@
 
 ```bash
 mkdir oko && cd oko
-git clone https://github.com/Alfa-future-hack-okoAI/Deployment.git
-./Deployment/up.sh
+git clone https://github.com/Alfa-future-hack-okoAI/product.git
+./product/up.sh
 ```
 
-`up.sh` клонирует недостающие репозитории рядом с `Deployment/`, поднимает их по порядку и ждёт готовности. Первый запуск — 10–15 минут: сборка образов и импорт 11 тыс. пользователей в Keycloak. Повторный — около минуты, данные сохраняются.
+`up.sh` клонирует недостающие репозитории рядом с `product/`, поднимает их по порядку и ждёт готовности. Первый запуск — 10–15 минут: сборка образов и импорт 11 тыс. пользователей в Keycloak. Повторный — около минуты, данные сохраняются.
 
 | Что | Адрес |
 |---|---|
@@ -68,7 +77,7 @@ Account ──RabbitMQ company.ai-preparation.requested──► ML: карто�
 ## Остановить
 
 ```bash
-docker compose -f Deployment/compose.yaml down
+docker compose -f product/compose.yaml down
 docker compose -f Account-Service/compose.yaml down
 docker compose -f News-Collector-Service/compose.yaml down
 ```
