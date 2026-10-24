@@ -9,7 +9,7 @@
 | корень (`up.sh`, `compose.yaml`) | [Deployment](https://github.com/Alfa-future-hack-okoAI/Deployment), ветка `integration` | всё новое: в Deployment был только README |
 | `frontend/` | [frontend](https://github.com/Alfa-future-hack-okoAI/frontend), ветка `integration` (история коммитов сохранена) | заглушки заменены запросами к Account-Service и ML-сервису, чат, вход |
 
-News-Collector-Service, Account-Service и ML-сервис используются без изменений, из веток `dev`: `up.sh` клонирует их рядом с этой папкой. После слияния PR этот репозиторий не нужен — то же делает Deployment.
+News-Collector-Service и Account-Service используются без изменений, ML-сервис — из своей ветки `dev` (там и маршрут для кнопки «отчёт за период»). Все три `up.sh` клонирует рядом с этой папкой, из веток `dev`. После слияния PR этот репозиторий не нужен — то же делает Deployment.
 
 ## Запуск
 
