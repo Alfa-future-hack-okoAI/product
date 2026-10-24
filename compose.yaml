@@ -1,0 +1,52 @@
+# ML-сервис и фронтенд поверх уже запущенных News-Collector-Service и Account-Service.
+# У тех свои compose-проекты (account-service, news-collector-service) с одинаковыми
+# именами сервисов (postgres, rabbitmq), поэтому через include их не объединить:
+# этот проект подключается к их сетям и обращается к контейнерам по полным именам.
+# Порядок запуска и ожидание готовности — в up.sh.
+name: oko
+services:
+  ml:
+    build: ${ML_DIR:-../ml}
+    env_file:
+      - path: ${ML_DIR:-../ml}/.env   # LLM_API_KEY; без ключа ML работает в режиме replay из snapshot/
+        required: false
+    environment:
+      RABBITMQ_URL: amqp://news:${NEWS_RABBITMQ_PASSWORD:-news_local}@news-collector-service-rabbitmq-1:5672/news
+      ACCOUNT_RABBITMQ_URL: amqp://account:${ACCOUNT_RABBITMQ_PASSWORD:-demo-account-rabbit-password}@account-service-rabbitmq-1:5672/account
+      # Те же CSV организаторов, что загружает Account-Service (лежат в его репозитории)
+      DATA_DIR: /data
+      COMPANY_NAMES_CSV: /names/companies_names.csv
+      STATE_DIR: /state
+      # 0 — без очередей (проверка образа рядом с другим экземпляром ML)
+      RABBITMQ_ENABLED: ${RABBITMQ_ENABLED:-1}
+      ACCOUNT_RABBITMQ_ENABLED: ${ACCOUNT_RABBITMQ_ENABLED:-1}
+    volumes:
+      - ${ACCOUNT_DIR:-../Account-Service}/fixtures/source:/data:ro
+      - ${ACCOUNT_DIR:-../Account-Service}/fixtures/generated:/names:ro
+      - ml-state:/state
+    ports:
+      - "127.0.0.1:${ML_PORT:-8090}:8090"   # Swagger ML: http://localhost:8090/docs
+    networks: [default, account, news]
+    restart: unless-stopped
+
+  web:
+    build: ${FRONTEND_DIR:-../frontend}
+    environment:
+      ACCOUNT_API_URL: http://account-service-api-1:8000
+      ML_API_URL: http://ml:8090
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on: [ml]
+    networks: [default, account]
+    restart: unless-stopped
+
+networks:
+  account:
+    external: true
+    name: account-service_default
+  news:
+    external: true
+    name: news-collector-service_default
+
+volumes:
+  ml-state:
