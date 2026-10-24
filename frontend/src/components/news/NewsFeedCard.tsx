@@ -221,6 +221,8 @@ export const NewsFeedCard = ({
 					<button
 						type='button'
 						onClick={() => setMenuOpen(prev => !prev)}
+						title='Действия с новостью'
+						aria-label='Действия с новостью'
 						className='rounded-full px-1 text-[#222224] bg-[#EFEFEF] hover:text-[#EF3124] hover:bg-neutral-100 transition-colors cursor-pointer'
 					>
 						<MoreHorizontal className='w-6 h-6 -mt-1 -mb-1' />
