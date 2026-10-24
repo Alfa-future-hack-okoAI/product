@@ -9,12 +9,12 @@ import {
 } from 'feather-icons-react'
 import type { CompanyMetrics } from '@/types/profile'
 import { InfoTooltip } from './InfoTooltip'
+import { MetricPill } from './MetricPill'
 import {
-	MetricPill,
 	metricContainerVariants,
 	metricItemVariants,
 	formatCurrency,
-} from './MetricPill'
+} from './metricUtils'
 import { ExtraMetricsSection } from './ExtraMetricsSection'
 
 interface MetricsGridProps {

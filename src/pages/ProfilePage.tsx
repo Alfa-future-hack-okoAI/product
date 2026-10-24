@@ -18,7 +18,9 @@ export const ProfilePage = () => {
 		if (!company) return
 		fetchCompanyProfile(company.id)
 			.then(setData)
-			.catch(() => setError('Не удалось загрузить профиль: Account-Service недоступен'))
+			.catch(() =>
+				setError('Не удалось загрузить профиль: Account-Service недоступен'),
+			)
 	}, [])
 
 	const handleSelectCompany = async (companyId: string) => {

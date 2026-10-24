@@ -10,12 +10,12 @@ import {
 	ShieldOff,
 } from 'feather-icons-react'
 import type { CompanyMetrics } from '@/types/profile'
+import { MetricPill } from './MetricPill'
 import {
-	MetricPill,
 	metricContainerVariants,
 	formatCurrency,
 	formatValue,
-} from './MetricPill'
+} from './metricUtils'
 
 interface ExtraMetricsSectionProps {
 	metrics: CompanyMetrics

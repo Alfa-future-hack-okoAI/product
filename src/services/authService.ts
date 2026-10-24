@@ -23,7 +23,10 @@ interface AccountCompanyBrief {
 	role: string
 }
 
-export const login = async (phone: string, password: string): Promise<Session> => {
+export const login = async (
+	phone: string,
+	password: string,
+): Promise<Session> => {
 	const { data: tokens } = await axios.post(`${ACCOUNT_API}/auth/login`, {
 		phone_number: phone.trim(),
 		password,
@@ -56,7 +59,8 @@ export const login = async (phone: string, password: string): Promise<Session> =
 		activeCompanyId: companies.items[0]?.id ?? '',
 	}
 	saveSession(session)
-	if (session.activeCompanyId) void requestAiPreparation(session.activeCompanyId)
+	if (session.activeCompanyId)
+		void requestAiPreparation(session.activeCompanyId)
 	return session
 }
 
@@ -70,9 +74,13 @@ export const logout = () => {
 // лента и сводка работают и без этого, просто карточки появятся позже.
 export const requestAiPreparation = async (companyId: string) => {
 	try {
-		await apiClient.post(`${ACCOUNT_API}/companies/${companyId}/ai-preparations`, null, {
-			headers: { 'Idempotency-Key': crypto.randomUUID() },
-		})
+		await apiClient.post(
+			`${ACCOUNT_API}/companies/${companyId}/ai-preparations`,
+			null,
+			{
+				headers: { 'Idempotency-Key': crypto.randomUUID() },
+			},
+		)
 	} catch {
 		// подготовка — ускорение, а не условие работы
 	}

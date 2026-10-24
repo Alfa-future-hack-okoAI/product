@@ -15,7 +15,7 @@ export const MOCK_PROFILE_DATA: ProfileCompanyResponse = {
 	},
 	activeCompany: {
 		id: 'SYNTH_U_100234',
-		name: 'ООО “Продажа Говна Магнитогорск”',
+		name: 'ООО «Уралснаб»',
 		inn: '7736050003',
 		registrationDate: 'рег. 2 августа 2002 (24 г.)',
 		city: 'Нижний Новгород',
@@ -27,7 +27,7 @@ export const MOCK_PROFILE_DATA: ProfileCompanyResponse = {
 	availableCompanies: [
 		{
 			id: 'SYNTH_U_100234',
-			name: 'ООО “Продажа Говна Магнитогорск”',
+			name: 'ООО «Уралснаб»',
 			inn: '7736050003',
 		},
 		{
@@ -140,12 +140,17 @@ const VULNERABILITIES: Record<string, string> = {
 	Import_Exchange_Rate: 'зависимость от импорта и курса валют',
 	High_Reliance_Loans_Leasing: 'высокая зависимость от кредитов и лизинга',
 }
-const ORG_TYPES: Record<string, string> = { КОММ_ОРГ: 'коммерческая организация' }
+const ORG_TYPES: Record<string, string> = {
+	КОММ_ОРГ: 'коммерческая организация',
+}
 
 const NO_DATA = 'нет данных'
 
-const decode = (codes: Record<string, string>, v: string | null, fallback: string) =>
-	(v && codes[v]) || v || fallback
+const decode = (
+	codes: Record<string, string>,
+	v: string | null,
+	fallback: string,
+) => (v && codes[v]) || v || fallback
 
 // GET /api/profile/company/{companyId} из front-api.md собирается на фронтенде
 // из двух ответов Account-Service: /users/me (сохранён в сессии при входе)
@@ -190,13 +195,19 @@ export const fetchCompanyProfile = async (
 			inn: x.externalId,
 		})),
 		metrics: {
-			okvedNames: [p.mainokved_name, p.global_sector].filter(
-				(x): x is string => Boolean(x),
+			okvedNames: [p.mainokved_name, p.global_sector].filter((x): x is string =>
+				Boolean(x),
 			),
 			businessModel: b.sales_model ?? '—',
-			businessModelDescription: decode(SALES_MODEL, b.sales_model, 'не указана'),
+			businessModelDescription: decode(
+				SALES_MODEL,
+				b.sales_model,
+				'не указана',
+			),
 			headcount:
-				p.amount_workers_fns_gradation ?? p.amount_workers_spark_gradation ?? '—',
+				p.amount_workers_fns_gradation ??
+				p.amount_workers_spark_gradation ??
+				'—',
 			headcountCategory: 'сотрудников',
 			geography: p.region ?? '—',
 			ftsCountryName: p.fts_country_name,
