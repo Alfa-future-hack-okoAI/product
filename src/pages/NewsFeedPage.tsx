@@ -24,7 +24,7 @@ const PERIOD_OPTIONS: { value: TimePeriod; label: string }[] = [
 export const NewsFeedPage = () => {
 	const navigate = useNavigate()
 	const [items, setItems] = useState<NewsFeedItem[]>([])
-	const [period, setPeriod] = useState<TimePeriod>('24h')
+	const [period, setPeriod] = useState<TimePeriod>('7d')
 	// reloadKey: «обновить» перезапускает эффект загрузки, не дублируя его код
 	const [reloadKey, setReloadKey] = useState(0)
 	const [isLoading, setIsLoading] = useState(true)

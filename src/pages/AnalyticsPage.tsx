@@ -25,7 +25,7 @@ export const AnalyticsSummaryPage = () => {
 	const navigate = useNavigate()
 	const [params] = useSearchParams()
 	// период приходит из ленты: /analytics?period=7d
-	const period = (params.get('period') as TimePeriod | null) ?? '24h'
+	const period = (params.get('period') as TimePeriod | null) ?? '7d'
 
 	useEffect(() => {
 		const ctx = mlContext()
