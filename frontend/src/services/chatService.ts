@@ -1,3 +1,4 @@
+import { retryWhileSlow } from '@/lib/apiError'
 import { apiClient } from './apiClient'
 import type { MlContext } from './session'
 
@@ -32,10 +33,14 @@ export const sendChatMessage = async (
 	message: string,
 	contextFeedItemId?: string,
 ): Promise<ChatReply> => {
-	const { data } = await apiClient.post<ChatReply>('/api/ai/chat', {
-		...ctx,
-		message,
-		contextFeedItemId,
-	})
+	// одна попытка — не дольше 50 с: при обрыве ML продолжит считать, а
+	// следующая попытка дождётся того же расчёта
+	const { data } = await retryWhileSlow(() =>
+		apiClient.post<ChatReply>(
+			'/api/ai/chat',
+			{ ...ctx, message, contextFeedItemId },
+			{ timeout: 50_000 },
+		),
+	)
 	return data
 }
