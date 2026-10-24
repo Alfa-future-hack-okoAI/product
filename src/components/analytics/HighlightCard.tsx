@@ -58,6 +58,14 @@ export const HighlightCard = ({ item }: HighlightCardProps) => {
 			<p className='text-sm text-[#222224]/90 leading-relaxed'>
 				{item.summary}
 			</p>
+			{item.roleView && item.roleView.forYou.length > 0 && (
+				<p className='mt-2 text-sm leading-relaxed text-[#222224]'>
+					<span className='font-semibold'>
+						Для вас ({item.roleView.title.toLowerCase()}):
+					</span>{' '}
+					{item.roleView.forYou[0].text}
+				</p>
+			)}
 
 			{/* Если есть детальная аналитика — рендерим раскрывающийся блок, иначе строку "Затрагивает: ..." */}
 			{hasDetails && item.details ? (
@@ -73,6 +81,23 @@ export const HighlightCard = ({ item }: HighlightCardProps) => {
 								className='overflow-hidden'
 							>
 								<div className='pt-4 mt-4 border-t border-neutral-200/80 flex flex-col gap-3'>
+									{/* 0. Для роли читателя: что меняется в его зоне и что делать ему */}
+									{item.roleView && (
+										<div className='detail-box border-[#222224]/15'>
+											<h4 className='font-semibold text-base mb-1.5'>
+												для вас — {item.roleView.title.toLowerCase()}
+											</h4>
+											<ClaimList claims={item.roleView.forYou} />
+											{item.roleView.actions.length > 0 && (
+												<ul className='list-disc pl-5 mt-2 space-y-1 text-sm leading-relaxed'>
+													{item.roleView.actions.map((a, i) => (
+														<li key={i}>{a.text}</li>
+													))}
+												</ul>
+											)}
+										</div>
+									)}
+
 									{/* 1. Что случилось */}
 									<div className='detail-box'>
 										<h4 className='font-semibold text-base mb-1'>
