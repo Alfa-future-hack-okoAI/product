@@ -5,6 +5,7 @@ import { ChevronDown } from 'feather-icons-react'
 import type { HighlightItem, ImpactStatus } from '@/types/news'
 import { cn } from '@/lib/utils'
 import { CardEvidence } from './CardEvidence'
+import { ClaimList } from './ClaimList'
 import { CardFeedback } from './CardFeedback'
 
 const STATUS_MAP: Record<ImpactStatus, { label: string; className: string }> = {
@@ -87,9 +88,13 @@ export const HighlightCard = ({ item }: HighlightCardProps) => {
 										<h4 className='font-semibold text-base mb-1'>
 											почему важно
 										</h4>
-										<p className='text-sm leading-relaxed'>
-											{item.details.whyImportant}
-										</p>
+										{item.card ? (
+											<ClaimList claims={item.card.why_important} />
+										) : (
+											<p className='text-sm leading-relaxed'>
+												{item.details.whyImportant}
+											</p>
+										)}
 									</div>
 
 									{/* 3. Последствия */}
@@ -97,9 +102,13 @@ export const HighlightCard = ({ item }: HighlightCardProps) => {
 										<h4 className='font-semibold text-base mb-1'>
 											последствия
 										</h4>
-										<p className='text-sm leading-relaxed'>
-											{item.details.consequences}
-										</p>
+										{item.card ? (
+											<ClaimList claims={item.card.consequences} />
+										) : (
+											<p className='text-sm leading-relaxed'>
+												{item.details.consequences}
+											</p>
+										)}
 									</div>
 
 									{/* 4. Что сделать */}

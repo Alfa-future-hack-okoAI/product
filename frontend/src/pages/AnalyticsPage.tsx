@@ -6,6 +6,7 @@ import type {
 	TimePeriod,
 } from '@/types/news'
 import { mlContext } from '@/services/session'
+import { apiErrorText, retryWhileNotReady } from '@/lib/apiError'
 import { fetchNewsSummary } from '@/services/analyticsService'
 import { HighlightCard } from '@/components/analytics/HighlightCard'
 import { cn } from '@/lib/utils'
@@ -25,16 +26,14 @@ export const AnalyticsSummaryPage = () => {
 	const navigate = useNavigate()
 	const [params] = useSearchParams()
 	// период приходит из ленты: /analytics?period=7d
-	const period = (params.get('period') as TimePeriod | null) ?? '24h'
+	const period = (params.get('period') as TimePeriod | null) ?? '7d'
 
 	useEffect(() => {
 		const ctx = mlContext()
 		if (!ctx) return
-		fetchNewsSummary(ctx, period)
+		retryWhileNotReady(() => fetchNewsSummary(ctx, period))
 			.then(setData)
-			.catch(() =>
-				setError('Не удалось загрузить сводку: ML-сервис недоступен'),
-			)
+			.catch(e => setError(apiErrorText(e, 'сводку')))
 	}, [period])
 
 	const filteredHighlights = useMemo(() => {

@@ -12,7 +12,7 @@ import { mlContext } from '@/services/session'
 import { NewsFeedCard } from '@/components/news/NewsFeedCard'
 import { NewsFeedSkeleton } from '@/components/news/NewsFeedSkeleton'
 import { cn } from '@/lib/utils'
-import { apiErrorText } from '@/lib/apiError'
+import { apiErrorText, retryWhileNotReady } from '@/lib/apiError'
 import okoLogoAi from '@/assets/oko-logo-ai.svg'
 
 const PERIOD_OPTIONS: { value: TimePeriod; label: string }[] = [
@@ -24,7 +24,7 @@ const PERIOD_OPTIONS: { value: TimePeriod; label: string }[] = [
 export const NewsFeedPage = () => {
 	const navigate = useNavigate()
 	const [items, setItems] = useState<NewsFeedItem[]>([])
-	const [period, setPeriod] = useState<TimePeriod>('24h')
+	const [period, setPeriod] = useState<TimePeriod>('7d')
 	// reloadKey: «обновить» перезапускает эффект загрузки, не дублируя его код
 	const [reloadKey, setReloadKey] = useState(0)
 	const [isLoading, setIsLoading] = useState(true)
@@ -39,7 +39,7 @@ export const NewsFeedPage = () => {
 		const ctx = mlContext()
 		if (!ctx) return
 		let cancelled = false
-		fetchNewsFeed(ctx, period)
+		retryWhileNotReady(() => fetchNewsFeed(ctx, period))
 			.then(data => {
 				if (cancelled) return
 				setItems(data)

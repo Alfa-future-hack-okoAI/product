@@ -14,3 +14,22 @@ export const apiErrorText = (e: unknown, what: string): string => {
 	}
 	return `Не удалось загрузить ${what}.`
 }
+
+// Компанию только что выбрали: Account отправил заявку на подготовку, и пока
+// ML не получил контекст, он отвечает 404. Подождать несколько секунд и
+// повторить, прежде чем показывать ошибку.
+export const retryWhileNotReady = async <T>(
+	load: () => Promise<T>,
+	tries = 4,
+	delayMs = 3000,
+): Promise<T> => {
+	for (let i = 1; ; i++) {
+		try {
+			return await load()
+		} catch (e) {
+			if (i >= tries || !axios.isAxiosError(e) || e.response?.status !== 404)
+				throw e
+			await new Promise(r => setTimeout(r, delayMs))
+		}
+	}
+}
