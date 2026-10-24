@@ -1,7 +1,11 @@
 import { useEffect, useState, useMemo } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import type { FilterStatus, NewsSummaryResponse, TimePeriod } from '@/types/news'
-import { activeCompany } from '@/services/session'
+import type {
+	FilterStatus,
+	NewsSummaryResponse,
+	TimePeriod,
+} from '@/types/news'
+import { mlContext } from '@/services/session'
 import { fetchNewsSummary } from '@/services/analyticsService'
 import { HighlightCard } from '@/components/analytics/HighlightCard'
 import { cn } from '@/lib/utils'
@@ -24,11 +28,13 @@ export const AnalyticsSummaryPage = () => {
 	const period = (params.get('period') as TimePeriod | null) ?? '24h'
 
 	useEffect(() => {
-		const company = activeCompany()
-		if (!company) return
-		fetchNewsSummary(company.externalId, period, company.role)
+		const ctx = mlContext()
+		if (!ctx) return
+		fetchNewsSummary(ctx, period)
 			.then(setData)
-			.catch(() => setError('Не удалось загрузить сводку: ML-сервис недоступен'))
+			.catch(() =>
+				setError('Не удалось загрузить сводку: ML-сервис недоступен'),
+			)
 	}, [period])
 
 	const filteredHighlights = useMemo(() => {
@@ -38,7 +44,8 @@ export const AnalyticsSummaryPage = () => {
 	}, [data, activeFilter])
 
 	if (error) return <p className='text-sm text-[#EF3124]'>{error}</p>
-	if (!data) return <p className='text-sm text-neutral-500'>Загружаем сводку…</p>
+	if (!data)
+		return <p className='text-sm text-neutral-500'>Загружаем сводку…</p>
 
 	return (
 		<div className='min-h-screen bg-[#F2F3F5]'>

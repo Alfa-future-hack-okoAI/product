@@ -1,6 +1,11 @@
 import { apiClient } from './apiClient'
 import { formatDateTime } from '@/lib/format'
-import type { NewsFeedItem, NewsSummaryResponse, TimePeriod } from '@/types/news'
+import type { MlContext } from './session'
+import type {
+	NewsFeedItem,
+	NewsSummaryResponse,
+	TimePeriod,
+} from '@/types/news'
 
 export const MOCK_FEED_DATA: NewsFeedItem[] = [
 	{
@@ -83,12 +88,9 @@ export const MOCK_FEED_DATA: NewsFeedItem[] = [
 const USE_MOCKS = import.meta.env.VITE_USE_MOCKS === '1'
 
 // Получение ленты новостей: GET /api/news/feed (ML-сервис).
-// companyId — U_* компании, role — должность пользователя в ней («финансовый директор»):
-// от роли зависят пороги и порядок блоков.
 export const fetchNewsFeed = async (
-	companyId: string,
+	ctx: MlContext,
 	period: TimePeriod = '24h',
-	role?: string,
 ): Promise<NewsFeedItem[]> => {
 	if (USE_MOCKS) {
 		return new Promise(resolve => {
@@ -96,23 +98,59 @@ export const fetchNewsFeed = async (
 		})
 	}
 	const { data } = await apiClient.get<NewsFeedItem[]>('/api/news/feed', {
-		params: { companyId, period, status: 'all', sortBy: 'rank', role },
+		params: { ...ctx, period, status: 'all', sortBy: 'rank' },
 	})
-	return data.map(item => ({ ...item, publishedAt: formatDateTime(item.publishedAt) }))
+	return data.map(item => ({
+		...item,
+		publishedAt: formatDateTime(item.publishedAt),
+		sameEvent: item.sameEvent?.map(x => ({
+			...x,
+			publishedAt: formatDateTime(x.publishedAt),
+		})),
+	}))
 }
 
 // Запрос анализа новостей за период: POST /api/news/summary/regenerate.
 // ML достраивает карточки по самым связанным новостям периода (до 5) и
 // возвращает свежую сводку. С моделью это занимает до минуты.
 export const triggerPeriodReport = async (
-	companyId: string,
+	ctx: MlContext,
 	period: TimePeriod,
-	role?: string,
 ): Promise<NewsSummaryResponse | null> => {
 	if (USE_MOCKS) return null
 	const { data } = await apiClient.post<NewsSummaryResponse>(
 		'/api/news/summary/regenerate',
-		{ companyId, period, role },
+		{ ...ctx, period },
 	)
 	return data
+}
+
+// Меню новости: «Скрыть из ленты» / «Отметить как важное» и отмена.
+// ML хранит это в профиле показа пользователя: скрытая новость пропадает
+// из его ленты, отмеченная — наверху.
+export type FeedAction = 'hide' | 'unhide' | 'pin' | 'unpin'
+
+export const sendFeedAction = async (
+	ctx: MlContext,
+	eventId: string,
+	action: FeedAction,
+) => {
+	if (USE_MOCKS) return
+	await apiClient.post('/api/news/feed/actions', { ...ctx, eventId, action })
+}
+
+// «Полезно / не полезно» под карточкой: идёт в метрики качества ML (/v1/quality)
+export const sendCardFeedback = async (
+	ctx: MlContext,
+	cardId: string,
+	useful: boolean,
+	reason?: string,
+) => {
+	if (USE_MOCKS || !ctx.userId) return
+	await apiClient.post('/api/news/feedback', {
+		cardId,
+		userId: ctx.userId,
+		useful,
+		reason,
+	})
 }

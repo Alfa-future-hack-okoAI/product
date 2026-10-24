@@ -1,0 +1,63 @@
+import { useState } from 'react'
+import { sendCardFeedback } from '@/services/newsService'
+import { mlContext } from '@/services/session'
+import { cn } from '@/lib/utils'
+
+// Причины «не полезно» — те же, что принимает ML (FEEDBACK_REASONS в alfa_ml/api.py):
+// по ним считается доля полезных карточек в GET /v1/quality
+const REASONS = [
+	'не про мой бизнес',
+	'уже знал',
+	'неточный вывод',
+	'непонятно',
+	'нет действия',
+]
+
+export const CardFeedback = ({ cardId }: { cardId: string }) => {
+	const [state, setState] = useState<'idle' | 'ask_reason' | 'sent'>('idle')
+
+	const send = (useful: boolean, reason?: string) => {
+		const ctx = mlContext()
+		if (ctx) void sendCardFeedback(ctx, cardId, useful, reason).catch(() => {})
+		setState('sent')
+	}
+
+	if (state === 'sent')
+		return <div className='text-xs text-neutral-400'>Спасибо, учтём.</div>
+
+	return (
+		<div className='flex flex-wrap items-center gap-2 text-xs text-neutral-500'>
+			<span>карточка полезна?</span>
+			<button
+				type='button'
+				onClick={() => send(true)}
+				className='filter-tab filter-tab-inactive text-xs'
+			>
+				да
+			</button>
+			<button
+				type='button'
+				onClick={() => setState('ask_reason')}
+				className={cn(
+					'filter-tab text-xs',
+					state === 'ask_reason'
+						? 'filter-tab-active text-xs'
+						: 'filter-tab-inactive',
+				)}
+			>
+				нет
+			</button>
+			{state === 'ask_reason' &&
+				REASONS.map(r => (
+					<button
+						key={r}
+						type='button'
+						onClick={() => send(false, r)}
+						className='filter-tab filter-tab-inactive text-xs'
+					>
+						{r}
+					</button>
+				))}
+		</div>
+	)
+}

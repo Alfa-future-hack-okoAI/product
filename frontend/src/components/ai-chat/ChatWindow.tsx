@@ -7,7 +7,11 @@ interface ChatWindowProps {
 	onSend: (text: string) => void
 }
 
-export const ChatWindow = ({ messages, isSending, onSend }: ChatWindowProps) => {
+export const ChatWindow = ({
+	messages,
+	isSending,
+	onSend,
+}: ChatWindowProps) => {
 	const [text, setText] = useState('')
 	const endRef = useRef<HTMLDivElement>(null)
 

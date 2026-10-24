@@ -28,7 +28,9 @@ export const SourceTag = ({ citation }: { citation: ChatCitation }) => {
 				</span>
 			</button>
 			{open && citation.quote && (
-				<p className='mt-1.5 text-neutral-600 leading-relaxed'>«{citation.quote}»</p>
+				<p className='mt-1.5 text-neutral-600 leading-relaxed'>
+					«{citation.quote}»
+				</p>
 			)}
 			{open && citation.url && (
 				<a

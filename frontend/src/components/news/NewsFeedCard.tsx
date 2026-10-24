@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import { MoreHorizontal, ArrowUpRight } from 'feather-icons-react'
 import type { NewsFeedItem, ImpactStatus } from '@/types/news'
+import type { FeedAction } from '@/services/newsService'
 import { cn } from '@/lib/utils'
 import okoLogoCard from '@/assets/oko-card.png'
 
@@ -35,14 +36,18 @@ interface NewsFeedCardProps {
 	item: NewsFeedItem
 	index: number
 	onDiscussWithAi: (item: NewsFeedItem) => void
+	onAction: (action: FeedAction) => void // меню «•••»: скрыть / отметить как важное
 }
 
 export const NewsFeedCard = ({
 	item,
 	index,
 	onDiscussWithAi,
+	onAction,
 }: NewsFeedCardProps) => {
 	const [menuOpen, setMenuOpen] = useState(false)
+	const [showSameEvent, setShowSameEvent] = useState(false)
+	const sameEvent = item.sameEvent ?? []
 	const menuRef = useRef<HTMLDivElement>(null)
 	const badge = STATUS_BADGE_MAP[item.status]
 
@@ -146,6 +151,15 @@ export const NewsFeedCard = ({
 						{badge.label}
 					</span>
 
+					{item.pinned && (
+						<>
+							<span className='text-neutral-300'>•</span>
+							<span className='badge-base text-[12px] py-0 px-2 bg-[#FFF4E5] text-[#B45309] border border-[#D97706]/30'>
+								важное
+							</span>
+						</>
+					)}
+
 					{/* Кружок ранга (если новость проанализирована) */}
 					{typeof item.rank === 'number' && (
 						<>
@@ -159,6 +173,45 @@ export const NewsFeedCard = ({
 						</>
 					)}
 				</div>
+
+				{/* Пересказы того же события в других СМИ: ML свернул их под эту новость */}
+				{sameEvent.length > 0 && (
+					<div className='mt-2 text-xs'>
+						<button
+							type='button'
+							onClick={() => setShowSameEvent(p => !p)}
+							className='text-neutral-500 hover:text-[#222224] cursor-pointer'
+						>
+							{showSameEvent
+								? 'скрыть'
+								: `ещё ${sameEvent.length} публ. о том же событии`}
+						</button>
+						{showSameEvent && (
+							<ul className='mt-1.5 space-y-1'>
+								{sameEvent.map(x => (
+									<li key={x.id} className='text-neutral-600'>
+										{x.url ? (
+											<a
+												href={x.url}
+												target='_blank'
+												rel='noopener noreferrer'
+												className='hover:text-[#EF3124]'
+											>
+												{x.title}
+											</a>
+										) : (
+											x.title
+										)}
+										<span className='text-neutral-400'>
+											{' '}
+											· {x.source} · {x.publishedAt}
+										</span>
+									</li>
+								))}
+							</ul>
+						)}
+					</div>
+				)}
 			</div>
 
 			{/* Правая колонка: Меню (сверху) + Кнопка "ai ↗" (снизу) */}
@@ -177,17 +230,23 @@ export const NewsFeedCard = ({
 						<div className='absolute right-0 top-7 z-20 w-44 rounded-xl bg-white shadow-lg border border-neutral-200/80 py-1 text-xs text-[#222224]'>
 							<button
 								type='button'
-								onClick={() => setMenuOpen(false)}
+								onClick={() => {
+									setMenuOpen(false)
+									onAction('hide')
+								}}
 								className='w-full text-left px-3 py-2 hover:bg-neutral-100 transition-colors cursor-pointer'
 							>
 								Скрыть из ленты
 							</button>
 							<button
 								type='button'
-								onClick={() => setMenuOpen(false)}
+								onClick={() => {
+									setMenuOpen(false)
+									onAction(item.pinned ? 'unpin' : 'pin')
+								}}
 								className='w-full text-left px-3 py-2 hover:bg-neutral-100 transition-colors cursor-pointer'
 							>
-								Отметить как важное
+								{item.pinned ? 'Снять отметку «важное»' : 'Отметить как важное'}
 							</button>
 						</div>
 					)}
@@ -203,7 +262,7 @@ export const NewsFeedCard = ({
 					<span className='flex flex-row bg-oko-gradient bg-clip-text text-transparent'>
 						ai
 					</span>
-					<ArrowUpRight className='w-3 h-3 text-[#900013]'/>
+					<ArrowUpRight className='w-3 h-3 text-[#900013]' />
 				</button>
 			</div>
 		</motion.article>

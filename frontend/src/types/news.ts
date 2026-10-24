@@ -7,6 +7,20 @@ export type ImpactStatus =
 export type TimePeriod = '24h' | '3d' | '7d'
 export type FeedItemType = 'news' | 'alfa_analytics'
 
+// Источник утверждения карточки: дословный фрагмент новости, отчёта Альфа-Банка
+// (страница и строки) или признака компании
+export interface CardCitation {
+	id: string
+	title: string
+	url: string | null
+	quote: string
+	page?: number | null
+	lines?: [number, number] | null
+	publishedAt?: string | null
+	isBankAnalytics: boolean
+	kind: 'news' | 'alfa' | 'company' | 'user' | string
+}
+
 export interface HighlightDetails {
 	whatHappenedFull: string
 	whyImportant: string
@@ -21,6 +35,7 @@ export interface HighlightDetails {
 		sourceCitations: string[]
 		hypotheses?: string[] // Текстовые пункты для блока "гипотезы, не подтверждённые источником"
 	}
+	citations?: CardCitation[]
 }
 
 export interface HighlightItem {
@@ -32,6 +47,8 @@ export interface HighlightItem {
 	summary: string
 	affectedAreas: string[]
 	details?: HighlightDetails
+	generatedBy?: 'llm' | 'rules' // rules — модель была недоступна, карточка собрана правилами
+	disclaimer?: string
 }
 
 export interface NewsSummaryResponse {
@@ -59,5 +76,16 @@ export interface NewsFeedItem {
 	imageUrl: string | null
 	publishedAt: string
 	status: ImpactStatus
-	rank?: number | null // 1-5, либо null если "не анализировалась"
+	rank?: number | null // 1-10, либо null если "не анализировалась"
+	cardId?: string | null
+	pinned?: boolean // пользователь отметил как важное — наверху ленты
+	sameEvent?: SameEventItem[] // другие публикации о том же событии
+}
+
+export interface SameEventItem {
+	id: string
+	title: string
+	source: string
+	url: string | null
+	publishedAt: string | null
 }

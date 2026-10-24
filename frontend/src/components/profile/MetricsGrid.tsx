@@ -9,12 +9,12 @@ import {
 } from 'feather-icons-react'
 import type { CompanyMetrics } from '@/types/profile'
 import { InfoTooltip } from './InfoTooltip'
+import { MetricPill } from './MetricPill'
 import {
-	MetricPill,
 	metricContainerVariants,
 	metricItemVariants,
 	formatCurrency,
-} from './MetricPill'
+} from './metricUtils'
 import { ExtraMetricsSection } from './ExtraMetricsSection'
 
 interface MetricsGridProps {
@@ -135,34 +135,42 @@ export const MetricsGrid = ({ metrics, vulnerabilities }: MetricsGridProps) => {
 					value={metrics.salesChannel}
 					valueClassName='text-[17px] font-medium text-neutral-500'
 				/>
-				<MetricPill
-					icon={<TrendingUp className='w-4 h-4 text-[#222224]' />}
-					title='Выручка'
-					tooltip='Годовой объем выручки по данным отчетности.'
-					value={formatCurrency(metrics.revenue)}
-					valueClassName='text-lg font-medium text-neutral-600 tabular-nums'
-				/>
-				<MetricPill
-					icon={<PieChart className='w-4 h-4 text-[#222224]' />}
-					title='Чистая прибыль/убыток'
-					tooltip='Итоговый финансовый результат после уплаты налогов и обязательств.'
-					value={formatCurrency(metrics.netProfit)}
-					valueClassName='text-lg font-medium text-neutral-600 tabular-nums'
-				/>
-				<MetricPill
-					icon={<CreditCard className='w-4 h-4 text-[#222224]' />}
-					title='Операционные расходы'
-					tooltip='Затраты на ведение текущей операционной деятельности (OPEX).'
-					value={formatCurrency(metrics.operatingExpenses)}
-					valueClassName='text-lg font-medium text-neutral-600 tabular-nums'
-				/>
-				<MetricPill
-					icon={<Box className='w-4 h-4 text-[#222224]' />}
-					title='Себестоимость'
-					tooltip='Прямые затраты на закупку или производство реализуемых товаров.'
-					value={formatCurrency(metrics.costOfSales)}
-					valueClassName='text-lg font-medium text-neutral-600 tabular-nums'
-				/>
+				{metrics.revenue !== null && (
+					<MetricPill
+						icon={<TrendingUp className='w-4 h-4 text-[#222224]' />}
+						title='Выручка'
+						tooltip='Годовой объем выручки по данным отчетности.'
+						value={formatCurrency(metrics.revenue)}
+						valueClassName='text-lg font-medium text-neutral-600 tabular-nums'
+					/>
+				)}
+				{metrics.netProfit !== null && (
+					<MetricPill
+						icon={<PieChart className='w-4 h-4 text-[#222224]' />}
+						title='Чистая прибыль/убыток'
+						tooltip='Итоговый финансовый результат после уплаты налогов и обязательств.'
+						value={formatCurrency(metrics.netProfit)}
+						valueClassName='text-lg font-medium text-neutral-600 tabular-nums'
+					/>
+				)}
+				{metrics.operatingExpenses !== null && (
+					<MetricPill
+						icon={<CreditCard className='w-4 h-4 text-[#222224]' />}
+						title='Операционные расходы'
+						tooltip='Затраты на ведение текущей операционной деятельности (OPEX).'
+						value={formatCurrency(metrics.operatingExpenses)}
+						valueClassName='text-lg font-medium text-neutral-600 tabular-nums'
+					/>
+				)}
+				{metrics.costOfSales !== null && (
+					<MetricPill
+						icon={<Box className='w-4 h-4 text-[#222224]' />}
+						title='Себестоимость'
+						tooltip='Прямые затраты на закупку или производство реализуемых товаров.'
+						value={formatCurrency(metrics.costOfSales)}
+						valueClassName='text-lg font-medium text-neutral-600 tabular-nums'
+					/>
+				)}
 			</motion.div>
 
 			{/* 3. Раскрывающийся блок дополнительных метрик */}

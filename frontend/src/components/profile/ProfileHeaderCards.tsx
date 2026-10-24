@@ -1,11 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import {
-	MoreHorizontal,
-	ChevronDown,
-	Edit2,
-	LogOut,
-	Plus,
-} from 'feather-icons-react'
+import { MoreHorizontal, ChevronDown, Edit2, LogOut } from 'feather-icons-react'
 import type {
 	ActiveCompanyDetails,
 	AvailableCompanyItem,
@@ -19,6 +13,7 @@ interface ProfileHeaderCardsProps {
 	activeCompany: ActiveCompanyDetails
 	availableCompanies: AvailableCompanyItem[]
 	onSelectCompany: (companyId: string) => void
+	onEditCompany: () => void
 }
 
 export const ProfileHeaderCards = ({
@@ -26,6 +21,7 @@ export const ProfileHeaderCards = ({
 	activeCompany,
 	availableCompanies,
 	onSelectCompany,
+	onEditCompany,
 }: ProfileHeaderCardsProps) => {
 	const [menuOpen, setMenuOpen] = useState(false)
 	const [companyDropdownOpen, setCompanyDropdownOpen] = useState(false)
@@ -115,20 +111,17 @@ export const ProfileHeaderCards = ({
 								<div className='absolute right-0 top-7 z-30 w-52 rounded-xl bg-white shadow-lg border border-neutral-200/80 py-1 text-xs text-[#222224]'>
 									<button
 										type='button'
-										onClick={() => setMenuOpen(false)}
+										onClick={() => {
+											setMenuOpen(false)
+											onEditCompany()
+										}}
 										className='w-full text-left px-3.5 py-2 hover:bg-neutral-100 transition-colors flex items-center gap-2 cursor-pointer'
 									>
 										<Edit2 className='w-3.5 h-3.5 text-neutral-500' />
 										<span>Редактировать компанию</span>
 									</button>
-									<button
-										type='button'
-										onClick={() => setMenuOpen(false)}
-										className='w-full text-left px-3.5 py-2 hover:bg-neutral-100 transition-colors flex items-center gap-2 cursor-pointer'
-									>
-										<Plus className='w-3.5 h-3.5 text-neutral-500' />
-										<span>Добавить компанию</span>
-									</button>
+									{/* «Добавить компанию» убрано: компании и доступ к ним загружаются
+									    из данных организаторов, POST /companies в Account-Service нет */}
 								</div>
 							)}
 						</div>
@@ -181,13 +174,8 @@ export const ProfileHeaderCards = ({
 
 					{/* Кнопки редактирования профиля и выхода */}
 					<div className='flex items-center gap-1.5 shrink-0'>
-						<button
-							type='button'
-							title='Редактировать профиль'
-							className='w-6 h-6 rounded-full border border-[#D97706]/50 bg-[#FFF4E5] text-[#222224] inline-flex items-center justify-center hover:bg-[#FFE8C2] transition-colors cursor-pointer'
-						>
-							<Edit2 className='w-3 h-3' />
-						</button>
+						{/* «Редактировать профиль» убрано: имя и должность пользователя
+						    приходят из данных организаторов, менять их в Account-Service нельзя */}
 						<button
 							type='button'
 							title='Выйти из аккаунта'

@@ -2,11 +2,17 @@ import { useEffect, useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronDown, RefreshCw } from 'feather-icons-react'
 import type { NewsFeedItem, TimePeriod } from '@/types/news'
-import { fetchNewsFeed, triggerPeriodReport } from '@/services/newsService.ts'
-import { activeCompany } from '@/services/session'
+import {
+	fetchNewsFeed,
+	sendFeedAction,
+	triggerPeriodReport,
+	type FeedAction,
+} from '@/services/newsService.ts'
+import { mlContext } from '@/services/session'
 import { NewsFeedCard } from '@/components/news/NewsFeedCard'
 import { NewsFeedSkeleton } from '@/components/news/NewsFeedSkeleton'
 import { cn } from '@/lib/utils'
+import { apiErrorText } from '@/lib/apiError'
 import okoLogoAi from '@/assets/oko-logo-ai.svg'
 
 const PERIOD_OPTIONS: { value: TimePeriod; label: string }[] = [
@@ -19,37 +25,38 @@ export const NewsFeedPage = () => {
 	const navigate = useNavigate()
 	const [items, setItems] = useState<NewsFeedItem[]>([])
 	const [period, setPeriod] = useState<TimePeriod>('24h')
+	// reloadKey: «обновить» перезапускает эффект загрузки, не дублируя его код
+	const [reloadKey, setReloadKey] = useState(0)
 	const [isLoading, setIsLoading] = useState(true)
-	const [isRefreshing, setIsRefreshing] = useState(false)
 	const [isGenerating, setIsGenerating] = useState(false)
 	const [error, setError] = useState<string | null>(null)
 	const [periodDropdownOpen, setPeriodDropdownOpen] = useState(false)
 	const dropdownRef = useRef<HTMLDivElement>(null)
 
-	// ML знает компанию по U_* из датасета, роль — должность пользователя в ней
-	const company = activeCompany()
-	const activeCompanyId = company?.externalId ?? ''
-	const role = company?.role
-
-	const loadFeed = async (selectedPeriod: TimePeriod, showSkeleton = true) => {
-		if (showSkeleton) setIsLoading(true)
-		setIsRefreshing(true)
-		setError(null)
-		try {
-			const data = await fetchNewsFeed(activeCompanyId, selectedPeriod, role)
-			setItems(data)
-		} catch {
-			setError('Не удалось загрузить ленту: ML-сервис недоступен')
-		} finally {
-			setIsLoading(false)
-			setIsRefreshing(false)
-		}
-	}
-
+	// Состояние меняется в колбэках запроса, а не в теле эффекта: так не бывает
+	// лишних перерисовок, а ответ на устаревший запрос (сменили период) отбрасывается
 	useEffect(() => {
-		loadFeed(period, true)
-		// eslint-disable-next-line react-hooks/exhaustive-deps -- компания меняется только через профиль, со сменой страницы
-	}, [period])
+		const ctx = mlContext()
+		if (!ctx) return
+		let cancelled = false
+		fetchNewsFeed(ctx, period)
+			.then(data => {
+				if (cancelled) return
+				setItems(data)
+				setError(null)
+			})
+			.catch(e => !cancelled && setError(apiErrorText(e, 'ленту')))
+			.finally(() => !cancelled && setIsLoading(false))
+		return () => {
+			cancelled = true
+		}
+	}, [period, reloadKey])
+
+	const reload = (nextPeriod: TimePeriod = period) => {
+		setIsLoading(true)
+		setPeriod(nextPeriod)
+		setReloadKey(k => k + 1)
+	}
 
 	useEffect(() => {
 		const handleClickOutside = (e: MouseEvent) => {
@@ -73,11 +80,33 @@ export const NewsFeedPage = () => {
 		)
 	}
 
+	// Меню новости. Экран меняется сразу, ML запоминает выбор в профиле показа;
+	// не получилось — возвращаем как было
+	const handleFeedAction = async (item: NewsFeedItem, action: FeedAction) => {
+		const ctx = mlContext()
+		if (!ctx) return
+		const before = items
+		setItems(list =>
+			action === 'hide'
+				? list.filter(x => x.id !== item.id)
+				: list.map(x =>
+						x.id === item.id ? { ...x, pinned: action === 'pin' } : x,
+					),
+		)
+		try {
+			await sendFeedAction(ctx, item.id, action)
+		} catch {
+			setItems(before)
+		}
+	}
+
 	// Нажатие на "отчет за период" -> запуск анализа всех новостей за период
 	const handleGeneratePeriodReport = async () => {
+		const ctx = mlContext()
+		if (!ctx) return
 		setIsGenerating(true)
 		try {
-			await triggerPeriodReport(activeCompanyId, period, role)
+			await triggerPeriodReport(ctx, period)
 		} catch {
 			// сводка всё равно откроется — с уже построенными карточками
 		} finally {
@@ -122,7 +151,7 @@ export const NewsFeedPage = () => {
 												key={opt.value}
 												type='button'
 												onClick={() => {
-													setPeriod(opt.value)
+													reload(opt.value)
 													setPeriodDropdownOpen(false)
 												}}
 												className={cn(
@@ -143,13 +172,13 @@ export const NewsFeedPage = () => {
 						<div className='flex items-center gap-2'>
 							<button
 								type='button'
-								onClick={() => loadFeed(period, true)}
-								disabled={isRefreshing}
+								onClick={() => reload()}
+								disabled={isLoading}
 								title='Обновить ленту новостей'
 								className='w-8 h-8 rounded-[12px] border border-neutral-300 inline-flex items-center justify-center text-neutral-700 hover:border-[#222224] hover:bg-neutral-100 transition-colors cursor-pointer disabled:opacity-50'
 							>
 								<RefreshCw
-									className={cn('w-3.5 h-3.5', isRefreshing && 'animate-spin')}
+									className={cn('w-3.5 h-3.5', isLoading && 'animate-spin')}
 								/>
 							</button>
 							<div className='ai-button-container'>
@@ -157,6 +186,7 @@ export const NewsFeedPage = () => {
 									type='button'
 									onClick={handleGeneratePeriodReport}
 									disabled={isGenerating}
+									title='Око разберёт главные новости периода для вашей компании (до минуты)'
 									className='ai-button disabled:opacity-60'
 								>
 									<img
@@ -178,7 +208,8 @@ export const NewsFeedPage = () => {
 						<NewsFeedSkeleton count={6} />
 					) : !error && items.length === 0 ? (
 						<p className='text-sm text-neutral-500'>
-							За этот период новостей, связанных с компанией, нет. Попробуйте период 7 д.
+							За этот период новостей, связанных с компанией, нет. Попробуйте
+							период 7 д.
 						</p>
 					) : (
 						<div className='flex flex-col gap-3'>
@@ -188,6 +219,7 @@ export const NewsFeedPage = () => {
 									item={item}
 									index={index}
 									onDiscussWithAi={handleDiscussSingleNews}
+									onAction={action => handleFeedAction(item, action)}
 								/>
 							))}
 						</div>
