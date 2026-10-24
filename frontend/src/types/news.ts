@@ -53,6 +53,14 @@ export interface HighlightItem {
 	affectedAreas: string[]
 	details?: HighlightDetails
 	generatedBy?: 'llm' | 'rules' // rules — модель была недоступна, карточка собрана правилами
+	// карточка глазами роли читателя: что событие значит для неё и её действия;
+	// null — ML ещё не подготовил (появится при следующей загрузке)
+	roleView?: {
+		role: string
+		title: string // «Финансовый директор»
+		forYou: CardClaim[]
+		actions: CardClaim[]
+	} | null
 	// полная карточка ML: утверждения по блокам с типом (факт / банк / вывод / гипотеза)
 	card?: {
 		what_happened: CardClaim[]
