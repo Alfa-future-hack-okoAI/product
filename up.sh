@@ -15,7 +15,7 @@ branch() {
 	case "$1" in
 		News-Collector-Service) echo "${NEWS_BRANCH:-dev}" ;;
 		Account-Service) echo "${ACCOUNT_BRANCH:-dev}" ;;
-		ml) echo "${ML_BRANCH:-dev}" ;;
+		ml) echo "${ML_BRANCH:-polish}" ;;   # доработки ML — PR ml#1
 		frontend) echo "${FRONTEND_BRANCH:-main}" ;;
 	esac
 }
