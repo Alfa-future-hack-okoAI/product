@@ -21,6 +21,11 @@ export interface CardCitation {
 	kind: 'news' | 'alfa' | 'company' | 'user' | string
 }
 
+export interface CardClaim {
+	text: string
+	kind: 'fact' | 'bank' | 'ai' | 'hypothesis'
+}
+
 export interface HighlightDetails {
 	whatHappenedFull: string
 	whyImportant: string
@@ -48,6 +53,13 @@ export interface HighlightItem {
 	affectedAreas: string[]
 	details?: HighlightDetails
 	generatedBy?: 'llm' | 'rules' // rules — модель была недоступна, карточка собрана правилами
+	// полная карточка ML: утверждения по блокам с типом (факт / банк / вывод / гипотеза)
+	card?: {
+		what_happened: CardClaim[]
+		why_important: CardClaim[]
+		consequences: CardClaim[]
+		actions: CardClaim[]
+	}
 	disclaimer?: string
 }
 
