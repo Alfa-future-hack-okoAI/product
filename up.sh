@@ -22,6 +22,9 @@ branch() {
 
 log() { printf '\n== %s\n' "$*"; }
 
+# фронтенд лежит в этом же репозитории (так в репозитории product) — берём его
+[ -d "$HERE/frontend" ] && export FRONTEND_DIR="${FRONTEND_DIR:-./frontend}"
+
 for repo in News-Collector-Service Account-Service ml frontend; do
 	# FRONTEND_DIR задан — фронтенд берётся оттуда (например, из репозитория product)
 	[ "$repo" = frontend ] && [ -n "${FRONTEND_DIR:-}" ] && continue
