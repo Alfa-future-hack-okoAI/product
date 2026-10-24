@@ -1,5 +1,6 @@
-// import axios from 'axios';
-import type { NewsFeedItem, TimePeriod } from '@/types/news'
+import { apiClient } from './apiClient'
+import { formatDateTime } from '@/lib/format'
+import type { NewsFeedItem, NewsSummaryResponse, TimePeriod } from '@/types/news'
 
 export const MOCK_FEED_DATA: NewsFeedItem[] = [
 	{
@@ -78,42 +79,40 @@ export const MOCK_FEED_DATA: NewsFeedItem[] = [
 	},
 ]
 
-// Получение ленты новостей: GET /api/news/feed
+// Заглушки остаются для вёрстки без бэкенда: VITE_USE_MOCKS=1 npm run dev
+const USE_MOCKS = import.meta.env.VITE_USE_MOCKS === '1'
+
+// Получение ленты новостей: GET /api/news/feed (ML-сервис).
+// companyId — U_* компании, role — должность пользователя в ней («финансовый директор»):
+// от роли зависят пороги и порядок блоков.
 export const fetchNewsFeed = async (
 	companyId: string,
 	period: TimePeriod = '24h',
+	role?: string,
 ): Promise<NewsFeedItem[]> => {
-	// Когда подключишь бэк:
-	// const { data } = await axios.get<NewsFeedItem[]>('/api/news/feed', {
-	//   params: { companyId, period, status: 'all', sortBy: 'rank' },
-	// });
-	// return data;
-
-	return new Promise(resolve => {
-		setTimeout(() => resolve(MOCK_FEED_DATA), 700)
+	if (USE_MOCKS) {
+		return new Promise(resolve => {
+			setTimeout(() => resolve(MOCK_FEED_DATA), 700)
+		})
+	}
+	const { data } = await apiClient.get<NewsFeedItem[]>('/api/news/feed', {
+		params: { companyId, period, status: 'all', sortBy: 'rank', role },
 	})
+	return data.map(item => ({ ...item, publishedAt: formatDateTime(item.publishedAt) }))
 }
 
-// Запрос анализа всех новостей за период: POST /api/news/summary/regenerate
+// Запрос анализа новостей за период: POST /api/news/summary/regenerate.
+// ML достраивает карточки по самым связанным новостям периода (до 5) и
+// возвращает свежую сводку. С моделью это занимает до минуты.
 export const triggerPeriodReport = async (
 	companyId: string,
 	period: TimePeriod,
-) => {
-	// const { data } = await axios.post('/api/news/summary/regenerate', { companyId, period });
-	// return data;
-	return Promise.resolve({ ok: true })
-}
-
-// Инициация резюме по одной новости в ИИ-чате: POST /api/ai/chat
-export const requestSingleNewsAiSummary = async (
-	companyId: string,
-	feedItemId: string,
-) => {
-	// const { data } = await axios.post('/api/ai/chat', {
-	//   companyId,
-	//   message: 'Подготовь резюме и оценку влияния по этой новости',
-	//   contextFeedItemId: feedItemId,
-	// });
-	// return data;
-	return Promise.resolve({ replyId: 'msg_reply_001' })
+	role?: string,
+): Promise<NewsSummaryResponse | null> => {
+	if (USE_MOCKS) return null
+	const { data } = await apiClient.post<NewsSummaryResponse>(
+		'/api/news/summary/regenerate',
+		{ companyId, period, role },
+	)
+	return data
 }

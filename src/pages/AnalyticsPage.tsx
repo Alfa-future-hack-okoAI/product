@@ -1,5 +1,7 @@
 import { useEffect, useState, useMemo } from 'react'
-import type { FilterStatus, NewsSummaryResponse } from '@/types/news'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import type { FilterStatus, NewsSummaryResponse, TimePeriod } from '@/types/news'
+import { activeCompany } from '@/services/session'
 import { fetchNewsSummary } from '@/services/analyticsService'
 import { HighlightCard } from '@/components/analytics/HighlightCard'
 import { cn } from '@/lib/utils'
@@ -15,11 +17,19 @@ const FILTER_TABS: { key: FilterStatus; label: string }[] = [
 export const AnalyticsSummaryPage = () => {
 	const [data, setData] = useState<NewsSummaryResponse | null>(null)
 	const [activeFilter, setActiveFilter] = useState<FilterStatus>('all')
+	const [error, setError] = useState<string | null>(null)
+	const navigate = useNavigate()
+	const [params] = useSearchParams()
+	// период приходит из ленты: /analytics?period=7d
+	const period = (params.get('period') as TimePeriod | null) ?? '24h'
 
 	useEffect(() => {
-		// При подключении стора сюда передается activeCompanyId
-		fetchNewsSummary('SYNTH_U_100234', '24h').then(setData)
-	}, [])
+		const company = activeCompany()
+		if (!company) return
+		fetchNewsSummary(company.externalId, period, company.role)
+			.then(setData)
+			.catch(() => setError('Не удалось загрузить сводку: ML-сервис недоступен'))
+	}, [period])
 
 	const filteredHighlights = useMemo(() => {
 		if (!data) return []
@@ -27,7 +37,8 @@ export const AnalyticsSummaryPage = () => {
 		return data.highlights.filter(item => item.status === activeFilter)
 	}, [data, activeFilter])
 
-	if (!data) return null
+	if (error) return <p className='text-sm text-[#EF3124]'>{error}</p>
+	if (!data) return <p className='text-sm text-neutral-500'>Загружаем сводку…</p>
 
 	return (
 		<div className='min-h-screen bg-[#F2F3F5]'>
@@ -122,9 +133,7 @@ export const AnalyticsSummaryPage = () => {
 						<div className='ai-button-container'>
 							<button
 								type='button'
-								onClick={() => {
-									// Роутинг в /ai или вызов POST /api/ai/chat
-								}}
+								onClick={() => navigate('/ai')}
 								className='ai-button'
 							>
 								<img

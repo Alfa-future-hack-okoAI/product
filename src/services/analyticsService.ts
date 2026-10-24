@@ -1,5 +1,6 @@
-// import axios from 'axios';
-import type { NewsSummaryResponse } from '@/types/news'
+import { apiClient } from './apiClient'
+import { formatDateTime } from '@/lib/format'
+import type { NewsSummaryResponse, TimePeriod } from '@/types/news'
 
 export const MOCK_SUMMARY_DATA: NewsSummaryResponse = {
 	calculatedAt: '14.10.26 - 10:00',
@@ -94,15 +95,21 @@ export const MOCK_SUMMARY_DATA: NewsSummaryResponse = {
 	],
 }
 
+const USE_MOCKS = import.meta.env.VITE_USE_MOCKS === '1'
+
+// Сводка «самое важное»: GET /api/news/summary (ML-сервис).
 export const fetchNewsSummary = async (
 	companyId: string,
-	period: '24h' | '3d' | '7d' = '24h',
+	period: TimePeriod = '24h',
+	role?: string,
 ): Promise<NewsSummaryResponse> => {
-	// Когда появится бэкенд, раскомментировать:
-	// const { data } = await axios.get<NewsSummaryResponse>('/api/news/summary', {
-	//   params: { companyId, period },
-	// });
-	// return data;
-
-	return Promise.resolve(MOCK_SUMMARY_DATA)
+	if (USE_MOCKS) return MOCK_SUMMARY_DATA
+	const { data } = await apiClient.get<NewsSummaryResponse>('/api/news/summary', {
+		params: { companyId, period, role },
+	})
+	return {
+		...data,
+		calculatedAt: formatDateTime(data.calculatedAt),
+		highlights: data.highlights.map(h => ({ ...h, publishedAt: formatDateTime(h.publishedAt) })),
+	}
 }

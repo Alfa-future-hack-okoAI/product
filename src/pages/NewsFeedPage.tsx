@@ -2,11 +2,8 @@ import { useEffect, useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronDown, RefreshCw } from 'feather-icons-react'
 import type { NewsFeedItem, TimePeriod } from '@/types/news'
-import {
-	fetchNewsFeed,
-	triggerPeriodReport,
-	requestSingleNewsAiSummary,
-} from '@/services/newsService.ts'
+import { fetchNewsFeed, triggerPeriodReport } from '@/services/newsService.ts'
+import { activeCompany } from '@/services/session'
 import { NewsFeedCard } from '@/components/news/NewsFeedCard'
 import { NewsFeedSkeleton } from '@/components/news/NewsFeedSkeleton'
 import { cn } from '@/lib/utils'
@@ -24,17 +21,25 @@ export const NewsFeedPage = () => {
 	const [period, setPeriod] = useState<TimePeriod>('24h')
 	const [isLoading, setIsLoading] = useState(true)
 	const [isRefreshing, setIsRefreshing] = useState(false)
+	const [isGenerating, setIsGenerating] = useState(false)
+	const [error, setError] = useState<string | null>(null)
 	const [periodDropdownOpen, setPeriodDropdownOpen] = useState(false)
 	const dropdownRef = useRef<HTMLDivElement>(null)
 
-	const activeCompanyId = 'SYNTH_U_100234'
+	// ML знает компанию по U_* из датасета, роль — должность пользователя в ней
+	const company = activeCompany()
+	const activeCompanyId = company?.externalId ?? ''
+	const role = company?.role
 
 	const loadFeed = async (selectedPeriod: TimePeriod, showSkeleton = true) => {
 		if (showSkeleton) setIsLoading(true)
 		setIsRefreshing(true)
+		setError(null)
 		try {
-			const data = await fetchNewsFeed(activeCompanyId, selectedPeriod)
+			const data = await fetchNewsFeed(activeCompanyId, selectedPeriod, role)
 			setItems(data)
+		} catch {
+			setError('Не удалось загрузить ленту: ML-сервис недоступен')
 		} finally {
 			setIsLoading(false)
 			setIsRefreshing(false)
@@ -43,6 +48,7 @@ export const NewsFeedPage = () => {
 
 	useEffect(() => {
 		loadFeed(period, true)
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- компания меняется только через профиль, со сменой страницы
 	}, [period])
 
 	useEffect(() => {
@@ -59,15 +65,24 @@ export const NewsFeedPage = () => {
 		return () => document.removeEventListener('mousedown', handleClickOutside)
 	}, [periodDropdownOpen])
 
-	// Нажатие на "ai ↗" у конкретной новости -> запрос + редирект в чат
-	const handleDiscussSingleNews = async (item: NewsFeedItem) => {
-		await requestSingleNewsAiSummary(activeCompanyId, item.id)
-		navigate(`/ai?contextFeedItemId=${item.id}`)
+	// Нажатие на "ai ↗" у конкретной новости -> редирект в чат; первый вопрос
+	// по этой новости отправляет сама страница чата, чтобы показать ответ
+	const handleDiscussSingleNews = (item: NewsFeedItem) => {
+		navigate(
+			`/ai?contextFeedItemId=${encodeURIComponent(item.id)}&title=${encodeURIComponent(item.title)}`,
+		)
 	}
 
 	// Нажатие на "отчет за период" -> запуск анализа всех новостей за период
 	const handleGeneratePeriodReport = async () => {
-		await triggerPeriodReport(activeCompanyId, period)
+		setIsGenerating(true)
+		try {
+			await triggerPeriodReport(activeCompanyId, period, role)
+		} catch {
+			// сводка всё равно откроется — с уже построенными карточками
+		} finally {
+			setIsGenerating(false)
+		}
 		navigate(`/analytics?period=${period}`)
 	}
 
@@ -141,7 +156,8 @@ export const NewsFeedPage = () => {
 								<button
 									type='button'
 									onClick={handleGeneratePeriodReport}
-									className='ai-button'
+									disabled={isGenerating}
+									className='ai-button disabled:opacity-60'
 								>
 									<img
 										src={okoLogoAi}
@@ -149,7 +165,7 @@ export const NewsFeedPage = () => {
 										className='w-3.5 h-3.5 object-contain shrink-0'
 									/>
 									<span className='bg-oko-gradient bg-clip-text text-transparent font-medium leading-normal'>
-										отчет за период
+										{isGenerating ? 'готовим отчёт…' : 'отчет за период'}
 									</span>
 								</button>
 							</div>
@@ -157,8 +173,13 @@ export const NewsFeedPage = () => {
 					</div>
 
 					{/* Список новостей или скелетоны при загрузке */}
+					{error && <p className='text-sm text-[#EF3124] mb-3'>{error}</p>}
 					{isLoading ? (
 						<NewsFeedSkeleton count={6} />
+					) : !error && items.length === 0 ? (
+						<p className='text-sm text-neutral-500'>
+							За этот период новостей, связанных с компанией, нет. Попробуйте период 7 д.
+						</p>
 					) : (
 						<div className='flex flex-col gap-3'>
 							{items.map((item, index) => (
