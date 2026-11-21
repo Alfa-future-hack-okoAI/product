@@ -15,6 +15,9 @@ interface SavedPreparation {
 }
 
 const running = new Map<string, Promise<string>>()
+const presentationRefreshes = new Map<string, Promise<boolean>>()
+const presentationUpdatedAt = new Map<string, number>()
+const PRESENTATION_REFRESH_INTERVAL_MS = 30_000
 
 const storageKey = (companyId: string, period?: TimePeriod) =>
 	`oko:preparation:${loadSession()?.user.id}:${companyId}:${period ?? 'auto'}`
@@ -31,7 +34,11 @@ export const requestAiPreparation = (companyId: string, period?: TimePeriod) => 
 	const key = storageKey(companyId, period)
 	const active = running.get(key)
 	if (active) return active
-	const promise = runPreparation(companyId, period, key).finally(() => running.delete(key))
+	const presentationKey = storageKey(companyId)
+	const promise = runPreparation(companyId, period, key).then(requestId => {
+		presentationUpdatedAt.set(presentationKey, Date.now())
+		return requestId
+	}).finally(() => running.delete(key))
 	running.set(key, promise)
 	return promise
 }
@@ -89,7 +96,17 @@ export const waitForPreparation = async (companyId: string) => {
 	const key = storageKey(companyId)
 	const active = running.get(key)
 	if (active) return active
-	if (loadPreparation(key)) await requestAiPreparation(companyId)
+	if (loadPreparation(key)) return requestAiPreparation(companyId)
+}
+
+export const readPreparedView = async <T extends { analysis: unknown }>(
+	companyId: string,
+	read: () => Promise<T>,
+): Promise<T> => {
+	const saved = await read()
+	if (saved.analysis) return saved
+	const prepared = await waitForPreparation(companyId).catch(() => undefined)
+	return prepared ? read() : saved
 }
 
 export const prepareUpdatedCompany = async (companyId: string) => {
@@ -100,7 +117,26 @@ export const prepareUpdatedCompany = async (companyId: string) => {
 }
 
 export const refreshPresentation = async (companyId: string) => {
-	await apiClient.post(`${BI_API}/companies/${companyId}/presentation/refresh`, undefined, {
+	const key = storageKey(companyId)
+	const response = await apiClient.post(`${BI_API}/companies/${companyId}/presentation/refresh`, undefined, {
 		validateStatus: status => status === 204 || status === 404,
 	})
+	if (response.status !== 204) return false
+	presentationUpdatedAt.set(key, Date.now())
+	return true
+}
+
+export const revalidatePresentation = (companyId: string, force = false): Promise<boolean> => {
+	if (import.meta.env.VITE_USE_MOCKS === '1') return Promise.resolve(false)
+	const key = storageKey(companyId)
+	const active = presentationRefreshes.get(key)
+	if (active) return active
+	if (!force && Date.now() - (presentationUpdatedAt.get(key) ?? 0) < PRESENTATION_REFRESH_INTERVAL_MS) {
+		return Promise.resolve(false)
+	}
+	const refresh = waitForPreparation(companyId).catch(() => undefined).then(prepared =>
+		prepared ? true : refreshPresentation(companyId),
+	).finally(() => presentationRefreshes.delete(key))
+	presentationRefreshes.set(key, refresh)
+	return refresh
 }

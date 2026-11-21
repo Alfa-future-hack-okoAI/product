@@ -9,6 +9,7 @@ import {
 	type FeedAction,
 } from '@/services/newsService.ts'
 import { mlContext } from '@/services/session'
+import { revalidatePresentation } from '@/services/preparationService'
 import { NewsFeedCard } from '@/components/news/NewsFeedCard'
 import { NewsFeedSkeleton } from '@/components/news/NewsFeedSkeleton'
 import { cn } from '@/lib/utils'
@@ -32,6 +33,7 @@ export const NewsFeedPage = () => {
 	const [error, setError] = useState<string | null>(null)
 	const [periodDropdownOpen, setPeriodDropdownOpen] = useState(false)
 	const dropdownRef = useRef<HTMLDivElement>(null)
+	const actionRevision = useRef(0)
 
 	// Состояние меняется в колбэках запроса, а не в теле эффекта: так не бывает
 	// лишних перерисовок, а ответ на устаревший запрос (сменили период) отбрасывается
@@ -39,11 +41,17 @@ export const NewsFeedPage = () => {
 		const ctx = mlContext()
 		if (!ctx) return
 		let cancelled = false
+		const revision = actionRevision.current
 		retryWhileNotReady(() => fetchNewsFeed(ctx, period))
 			.then(data => {
 				if (cancelled) return
 				setItems(data)
 				setError(null)
+				void revalidatePresentation(ctx.companyId).then(async changed => {
+					if (!changed || cancelled || revision !== actionRevision.current) return
+					const updated = await fetchNewsFeed(ctx, period)
+					if (!cancelled && revision === actionRevision.current) setItems(updated)
+				}).catch(() => undefined)
 			})
 			.catch(e => !cancelled && setError(apiErrorText(e, 'ленту')))
 			.finally(() => !cancelled && setIsLoading(false))
@@ -52,10 +60,18 @@ export const NewsFeedPage = () => {
 		}
 	}, [period, reloadKey])
 
-	const reload = (nextPeriod: TimePeriod = period) => {
+	const reload = (nextPeriod?: TimePeriod) => {
 		setIsLoading(true)
-		setPeriod(nextPeriod)
+		if (nextPeriod) setPeriod(nextPeriod)
 		setReloadKey(k => k + 1)
+	}
+
+	const handleRefresh = async () => {
+		const ctx = mlContext()
+		if (!ctx) return
+		setIsLoading(true)
+		await revalidatePresentation(ctx.companyId, true).catch(() => undefined)
+		reload()
 	}
 
 	useEffect(() => {
@@ -89,6 +105,7 @@ export const NewsFeedPage = () => {
 	const handleFeedAction = async (item: NewsFeedItem, action: FeedAction) => {
 		const ctx = mlContext()
 		if (!ctx) return
+		actionRevision.current += 1
 		const before = items
 		setItems(list =>
 			action === 'hide'
@@ -179,7 +196,7 @@ export const NewsFeedPage = () => {
 						<div className='flex items-center gap-2'>
 							<button
 								type='button'
-								onClick={() => reload()}
+								onClick={handleRefresh}
 								disabled={isLoading}
 								title='Обновить ленту новостей'
 								className='w-8 h-8 rounded-[12px] border border-neutral-300 inline-flex items-center justify-center text-neutral-700 hover:border-[#222224] hover:bg-neutral-100 transition-colors cursor-pointer disabled:opacity-50'

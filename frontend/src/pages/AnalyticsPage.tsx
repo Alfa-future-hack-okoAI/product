@@ -8,6 +8,7 @@ import type {
 import { mlContext } from '@/services/session'
 import { apiErrorText, retryWhileNotReady } from '@/lib/apiError'
 import { fetchNewsSummary } from '@/services/analyticsService'
+import { revalidatePresentation } from '@/services/preparationService'
 import { HighlightCard } from '@/components/analytics/HighlightCard'
 import { cn } from '@/lib/utils'
 import okoLogoAi from '@/assets/oko-logo-ai.svg'
@@ -32,9 +33,21 @@ export const AnalyticsSummaryPage = () => {
 	useEffect(() => {
 		const ctx = mlContext()
 		if (!ctx) return
-		retryWhileNotReady(() => fetchNewsSummary(ctx, period, requestId))
-			.then(setData)
-			.catch(e => setError(apiErrorText(e, 'сводку')))
+		let cancelled = false
+		retryWhileNotReady(() => fetchNewsSummary(ctx, period, requestId)).then(summary => {
+			if (cancelled) return
+			setData(summary)
+			setError(null)
+			if (requestId) return
+			void revalidatePresentation(ctx.companyId).then(async changed => {
+				if (!changed || cancelled) return
+				const updated = await fetchNewsSummary(ctx, period)
+				if (!cancelled) setData(updated)
+			}).catch(() => undefined)
+		}).catch(e => {
+			if (!cancelled) setError(apiErrorText(e, 'сводку'))
+		})
+		return () => { cancelled = true }
 	}, [period, requestId])
 
 	const filteredHighlights = useMemo(() => {

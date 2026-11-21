@@ -1,5 +1,5 @@
 import { BI_API, apiClient } from './apiClient'
-import { refreshPresentation, requestAiPreparation, waitForPreparation } from './preparationService'
+import { readPreparedView, requestAiPreparation } from './preparationService'
 import type { ImpactView } from './impactTypes'
 import { formatDateTime } from '@/lib/format'
 import type { MlContext } from './session'
@@ -97,14 +97,18 @@ export const fetchNewsFeed = async (
 			setTimeout(() => resolve(MOCK_FEED_DATA), 700)
 		})
 	}
-	await waitForPreparation(ctx.companyId).catch(() => undefined)
-	await refreshPresentation(ctx.companyId).catch(() => undefined)
-	const items: NewsFeedItem[] = []
-	for (let page = 1; ; page++) {
+	const fetchPage = async (page: number) => {
 		const { data } = await apiClient.get<ImpactView>(`${BI_API}/feed`, {
 			params: { company_id: ctx.companyId, period, status: 'all', sort_by: 'rank',
 				collapse: true, page, page_size: 100 },
 		})
+		return data
+	}
+	const items: NewsFeedItem[] = []
+	for (let page = 1; ; page++) {
+		const data = page === 1
+			? await readPreparedView(ctx.companyId, () => fetchPage(page))
+			: await fetchPage(page)
 		items.push(...data.items.map(({ article, display, card, status, rank }): NewsFeedItem => ({
 			id: display?.id ?? article.event_id,
 			type: 'news',

@@ -1,5 +1,5 @@
 import { BI_API, apiClient } from './apiClient'
-import { refreshPresentation, waitForPreparation } from './preparationService'
+import { readPreparedView } from './preparationService'
 import { cardCitations, type ImpactFeedItem, type ImpactView } from './impactTypes'
 import { formatDateTime } from '@/lib/format'
 import type { MlContext } from './session'
@@ -137,13 +137,13 @@ export const fetchNewsSummary = async (
 	requestId?: string,
 ): Promise<NewsSummaryResponse> => {
 	if (USE_MOCKS) return MOCK_SUMMARY_DATA
-	if (!requestId) {
-		await waitForPreparation(ctx.companyId).catch(() => undefined)
-		await refreshPresentation(ctx.companyId).catch(() => undefined)
+	const read = async () => {
+		const { data } = await apiClient.get<ImpactView>(`${BI_API}/summary`, {
+			params: { company_id: ctx.companyId, period, collapse: true, request_id: requestId },
+		})
+		return data
 	}
-	const { data } = await apiClient.get<ImpactView>(`${BI_API}/summary`, {
-		params: { company_id: ctx.companyId, period, collapse: true, request_id: requestId },
-	})
+	const data = requestId ? await read() : await readPreparedView(ctx.companyId, read)
 	return {
 		calculatedAt: formatDateTime(data.calculated_at ?? data.analysis?.processing.finished_at),
 		company: {
