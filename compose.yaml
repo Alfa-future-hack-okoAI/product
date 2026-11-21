@@ -3,6 +3,8 @@ name: oko
 services:
   ml:
     build: ${ML_DIR:-../ml}
+    # Docker Desktop can lose one of the simultaneous A and AAAA replies.
+    dns_opt: [single-request, single-request-reopen]
     env_file:
       - path: ${ML_DIR:-../ml}/.env   # LLM_API_KEY; без ключа ML работает в режиме replay из snapshot/
         required: false
