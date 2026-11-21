@@ -34,3 +34,7 @@ services:
     image: *image
   ai-results-worker:
     image: *image
+  daily-ai-preparations:
+    image: *image
+    environment:
+      AI_DAILY_PREPARATION_ENABLED: ${PRODUCT_DAILY_PREPARATION_ENABLED:-true}
