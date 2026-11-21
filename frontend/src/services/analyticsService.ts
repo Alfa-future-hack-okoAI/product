@@ -109,9 +109,9 @@ function mapHighlight(item: ImpactFeedItem): HighlightItem | null {
 		id: card.card_id,
 		revision: card.revision,
 		contextVersion: card.context_version,
-		relatedFeedItemId: article.event_id,
+		relatedFeedItemId: highlight?.relatedFeedItemId ?? article.event_id,
 		status: card.status,
-		publishedAt: formatDateTime(article.published_at),
+		publishedAt: formatDateTime(highlight?.publishedAt ?? article.published_at),
 		whatHappened: highlight?.whatHappened || text(card.what_happened) || article.title,
 		summary: highlight?.summary || text(card.why_important) || article.summary,
 		affectedAreas: highlight?.affectedAreas ?? [],
@@ -145,7 +145,7 @@ export const fetchNewsSummary = async (
 		params: { company_id: ctx.companyId, period, collapse: true, request_id: requestId },
 	})
 	return {
-		calculatedAt: formatDateTime(data.analysis?.processing.finished_at),
+		calculatedAt: formatDateTime(data.calculated_at ?? data.analysis?.processing.finished_at),
 		company: {
 			name: data.display_company?.name ?? data.company?.name ?? 'Аналитика компании',
 			description: data.display_company?.description ?? data.company?.okved_name,

@@ -2,6 +2,7 @@ x-bi: &bi
   image: ${PRODUCT_STACK}-bi
   environment:
     ML_BASE_URL: http://ml:8090
+    POLISH_PRESENTATION: "true"
     ACCOUNT_BASE_URL: http://account-api:8000/api/account-service
     KEYCLOAK_URL: http://keycloak:8080
     RABBITMQ_URL: ${PRODUCT_NEWS_BROKER}

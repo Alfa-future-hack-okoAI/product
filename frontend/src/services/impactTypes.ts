@@ -51,6 +51,7 @@ export interface ImpactFeedItem {
 
 export interface ImpactView {
 	items: ImpactFeedItem[]
+	calculated_at?: string | null
 	total: number
 	counts: { news: number; high_risk: number; opportunity: number; total_events?: number | null }
 	analysis: { processing: { finished_at: string } } | null
