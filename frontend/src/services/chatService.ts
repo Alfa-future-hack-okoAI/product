@@ -103,7 +103,7 @@ export const sendChatMessage = async (
 			const status = error.response?.status
 			const code = error.response?.data?.error?.code
 			if (code === 'outcome_unknown') {
-				throw new Error('Исход запроса неизвестен. Проверьте историю диалога перед повтором.')
+				throw new Error('Исход запроса неизвестен. Проверьте историю диалога перед повтором.', { cause: error })
 			}
 			if (attempt >= 1 || (status !== undefined && status !== 502 && status !== 504)) throw error
 		}
