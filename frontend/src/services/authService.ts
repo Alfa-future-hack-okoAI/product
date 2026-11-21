@@ -1,5 +1,6 @@
 import axios from 'axios'
-import { ACCOUNT_API, apiClient } from './apiClient'
+import { ACCOUNT_API } from './apiClient'
+import { requestAiPreparation } from './preparationService'
 import { clearSession, saveSession, type Session } from './session'
 
 // Вход по телефону и паролю через Account-Service (Keycloak за ним).
@@ -68,28 +69,11 @@ export const login = async (
 	}
 	saveSession(session)
 	if (session.activeCompanyId)
-		void requestAiPreparation(session.activeCompanyId)
+		void requestAiPreparation(session.activeCompanyId).catch(() => undefined)
 	return session
 }
 
 export const logout = () => {
 	clearSession()
 	window.location.assign('/login')
-}
-
-// Сообщить ML-сервису (через Account-Service и RabbitMQ), что пользователь
-// выбрал компанию: ML заранее строит карточки под его роль. Ответ не ждём —
-// лента и сводка работают и без этого, просто карточки появятся позже.
-export const requestAiPreparation = async (companyId: string) => {
-	try {
-		await apiClient.post(
-			`${ACCOUNT_API}/companies/${companyId}/ai-preparations`,
-			null,
-			{
-				headers: { 'Idempotency-Key': crypto.randomUUID() },
-			},
-		)
-	} catch {
-		// подготовка — ускорение, а не условие работы
-	}
 }

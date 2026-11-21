@@ -9,7 +9,7 @@ export const apiErrorText = (e: unknown, what: string): string => {
 		if (status === 404)
 			return `Данные о компании ещё готовятся — обновите ${what} через несколько секунд.`
 		if (status === 503)
-			return `Модель сейчас недоступна; готовые карточки показываются, новые не строятся.`
+			return `Сервис аналитики сейчас недоступен. Попробуйте обновить ${what} позже.`
 		if (!e.response) return `Не удалось загрузить ${what}: сервис недоступен.`
 	}
 	return `Не удалось загрузить ${what}.`
@@ -29,28 +29,6 @@ export const retryWhileNotReady = async <T>(
 		} catch (e) {
 			if (i >= tries || !axios.isAxiosError(e) || e.response?.status !== 404)
 				throw e
-			await new Promise(r => setTimeout(r, delayMs))
-		}
-	}
-}
-
-// Ответ чата ML считает до минуты и дольше, а прокси по дороге (туннель
-// демо-стенда рвёт соединение через 5 с) не дожидается. ML при этом досчитывает
-// ответ, а повтор того же запроса не запускает второй расчёт, а ждёт идущий.
-// Повторяем только при обрыве (нет ответа, тайм-аут) и 502/504, до ~4 минут;
-// ошибку самого ML (4xx, 500) показываем сразу.
-export const retryWhileSlow = async <T>(
-	load: () => Promise<T>,
-	tries = 60,
-	delayMs = 3000,
-): Promise<T> => {
-	for (let i = 1; ; i++) {
-		try {
-			return await load()
-		} catch (e) {
-			const status = axios.isAxiosError(e) ? e.response?.status : -1
-			const cutOff = status === undefined || status === 502 || status === 504
-			if (i >= tries || !cutOff) throw e
 			await new Promise(r => setTimeout(r, delayMs))
 		}
 	}

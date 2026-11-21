@@ -1,7 +1,9 @@
-import { apiClient } from './apiClient'
+import { BI_API, apiClient } from './apiClient'
+import { refreshPresentation, waitForPreparation } from './preparationService'
+import { cardCitations, type ImpactFeedItem, type ImpactView } from './impactTypes'
 import { formatDateTime } from '@/lib/format'
 import type { MlContext } from './session'
-import type { NewsSummaryResponse, TimePeriod } from '@/types/news'
+import type { HighlightItem, NewsSummaryResponse, TimePeriod } from '@/types/news'
 
 export const MOCK_SUMMARY_DATA: NewsSummaryResponse = {
 	calculatedAt: '14.10.26 - 10:00',
@@ -98,24 +100,62 @@ export const MOCK_SUMMARY_DATA: NewsSummaryResponse = {
 
 const USE_MOCKS = import.meta.env.VITE_USE_MOCKS === '1'
 
-// Сводка «самое важное»: GET /api/news/summary (ML-сервис).
+function mapHighlight(item: ImpactFeedItem): HighlightItem | null {
+	const { card, article, highlight } = item
+	if (!card) return null
+	const text = (claims: { text: string }[]) => claims.map(claim => claim.text).join(' ')
+	return {
+		...highlight,
+		id: card.card_id,
+		revision: card.revision,
+		contextVersion: card.context_version,
+		relatedFeedItemId: article.event_id,
+		status: card.status,
+		publishedAt: formatDateTime(article.published_at),
+		whatHappened: highlight?.whatHappened || text(card.what_happened) || article.title,
+		summary: highlight?.summary || text(card.why_important) || article.summary,
+		affectedAreas: highlight?.affectedAreas ?? [],
+		generatedBy: highlight?.generatedBy ?? card.ml_card.generated_by,
+		disclaimer: card.disclaimer,
+		card,
+		details: highlight?.details ?? {
+			whatHappenedFull: text(card.what_happened),
+			whyImportant: text(card.why_important),
+			consequences: text(card.consequences),
+			recommendedActions: card.actions.map(claim => claim.text),
+			bankAssessment: { opinion: text(card.bank_view) },
+			reasoningBasis: { companyFeatures: [], sourceCitations: [],
+				hypotheses: card.hypotheses.map(claim => claim.text) },
+			citations: cardCitations(card),
+		},
+	}
+}
+
 export const fetchNewsSummary = async (
 	ctx: MlContext,
 	period: TimePeriod = '24h',
+	requestId?: string,
 ): Promise<NewsSummaryResponse> => {
 	if (USE_MOCKS) return MOCK_SUMMARY_DATA
-	const { data } = await apiClient.get<NewsSummaryResponse>(
-		'/api/news/summary',
-		{
-			params: { ...ctx, period },
-		},
-	)
+	if (!requestId) {
+		await waitForPreparation(ctx.companyId).catch(() => undefined)
+		await refreshPresentation(ctx.companyId).catch(() => undefined)
+	}
+	const { data } = await apiClient.get<ImpactView>(`${BI_API}/summary`, {
+		params: { company_id: ctx.companyId, period, collapse: true, request_id: requestId },
+	})
 	return {
-		...data,
-		calculatedAt: formatDateTime(data.calculatedAt),
-		highlights: data.highlights.map(h => ({
-			...h,
-			publishedAt: formatDateTime(h.publishedAt),
-		})),
+		calculatedAt: formatDateTime(data.analysis?.processing.finished_at),
+		company: {
+			name: data.display_company?.name ?? data.company?.name ?? 'Аналитика компании',
+			description: data.display_company?.description ?? data.company?.okved_name,
+			tags: data.display_company?.tags ?? [],
+		},
+		counters: {
+			highRisks: data.counts.high_risk,
+			opportunities: data.counts.opportunity,
+			totalEvents: data.counts.total_events ?? data.counts.news,
+		},
+		highlights: data.items.map(mapHighlight).filter((item): item is HighlightItem => item !== null),
 	}
 }

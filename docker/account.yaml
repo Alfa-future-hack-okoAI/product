@@ -1,0 +1,36 @@
+x-image: &image ${PRODUCT_STACK}-account
+services:
+  prepare-fixtures:
+    image: *image
+    volumes:
+      - ${PRODUCT_GENERATED_DIR}:/data/generated
+  app-db:
+    ports: !reset []
+  keycloak:
+    ports: !reset []
+    volumes:
+      - ${PRODUCT_GENERATED_DIR}/keycloak:/opt/keycloak/data/import:ro
+  keycloak-configure:
+    image: *image
+    volumes:
+      - ${PRODUCT_GENERATED_DIR}:/data/generated:ro
+  migrate:
+    image: *image
+  seed:
+    image: *image
+    volumes:
+      - ${PRODUCT_GENERATED_DIR}:/data/generated:ro
+  rabbitmq:
+    ports: !reset []
+  minio:
+    ports: !reset []
+  api:
+    image: *image
+    ports: !reset []
+    networks:
+      default:
+        aliases: [account-api]
+  outbox-worker:
+    image: *image
+  ai-results-worker:
+    image: *image

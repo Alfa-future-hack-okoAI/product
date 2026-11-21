@@ -191,7 +191,12 @@ export const HighlightCard = ({ item }: HighlightCardProps) => {
 											type='button'
 											onClick={() =>
 												navigate(
-													`/ai?contextFeedItemId=${encodeURIComponent(item.relatedFeedItemId)}&title=${encodeURIComponent(item.whatHappened)}`,
+													`/ai?${new URLSearchParams({
+														newsId: item.relatedFeedItemId,
+														title: item.whatHappened,
+														...(item.revision ? { cardId: item.id, revision: String(item.revision) } : {}),
+														...(item.contextVersion ? { contextVersion: item.contextVersion } : {}),
+													})}`,
 												)
 											}
 											className='text-xs text-[#900013] hover:underline cursor-pointer'

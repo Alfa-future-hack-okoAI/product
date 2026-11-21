@@ -6,8 +6,7 @@ import react from '@vitejs/plugin-react'
 export default defineConfig(({ mode }) => {
 	const env = loadEnv(mode, process.cwd(), '')
 	// Куда dev-сервер пересылает запросы API (в контейнере то же делает nginx.conf)
-	const accountUrl = env.ACCOUNT_API_URL ?? 'http://localhost:18400'
-	const mlUrl = env.ML_API_URL ?? 'http://localhost:8090'
+	const gatewayUrl = env.GATEWAY_API_URL ?? 'http://localhost:8088'
 	return {
 		plugins: [react()],
 		resolve: {
@@ -17,9 +16,7 @@ export default defineConfig(({ mode }) => {
 		},
 		server: {
 			proxy: {
-				'/api/account-service': { target: accountUrl, changeOrigin: true },
-				'/api/news': { target: mlUrl, changeOrigin: true },
-				'/api/ai': { target: mlUrl, changeOrigin: true },
+				'/api': { target: gatewayUrl, changeOrigin: true },
 			},
 		},
 	}

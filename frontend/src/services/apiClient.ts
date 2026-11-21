@@ -1,11 +1,10 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { clearSession, loadSession, saveSession } from './session'
 
-// Все запросы идут на тот же адрес, что и фронтенд: в разработке их проксирует
-// vite (vite.config.ts), в контейнере — nginx (nginx.conf).
-//   /api/account-service/* → Account-Service (вход, профиль, компании)
-//   /api/news/*, /api/ai/*  → ML-сервис (лента, сводка, чат)
+// Both Vite and Nginx send same-origin API requests to Go API Gateway.
 export const ACCOUNT_API = '/api/account-service'
+export const BI_API = '/api/business-impact-service/v1'
+export const INSIGHT_API = '/api/insight-service/v1'
 
 export const apiClient = axios.create({ timeout: 120_000 })
 
@@ -26,8 +25,10 @@ const refreshToken = async (): Promise<string | null> => {
 		const { data } = await axios.post(`${ACCOUNT_API}/auth/refresh`, {
 			refresh_token: s.refreshToken,
 		})
+		const current = loadSession()
+		if (!current || current.refreshToken !== s.refreshToken) return current?.accessToken ?? null
 		saveSession({
-			...s,
+			...current,
 			accessToken: data.access_token,
 			refreshToken: data.refresh_token,
 		})

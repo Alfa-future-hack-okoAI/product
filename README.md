@@ -1,85 +1,38 @@
-# Альфа Око — рабочая сборка
+# Альфа Око — интегрированный стенд
 
-Запуск всего продукта «Альфа Око» одной командой: сбор новостей, пользователи и компании, ML-разбор новостей и фронтенд.
+Product собирает и запускает веб-интерфейс и сервисы из локальных рабочих копий. Фронтенд сохраняет интерфейс `polish`. В браузере API доступен по тому же адресу, что и интерфейс.
 
-Этот репозиторий — сборка до слияния pull request'ов в репозитории команды. Ветка `main` — минимальная интеграция, ветка `polish` — она же с доработками (frontend `polish`, ML `main` — доработки ML слиты и работают на сервере):
+| Запрос из браузера | Владелец |
+| --- | --- |
+| `/api/account-service/*` | Account: вход, обновление токена, профиль компании и подготовка отчёта |
+| `/api/business-impact-service/v1/*` | Business Impact: импортированная лента, сводка, карточки и действия с новостями |
+| `/api/insight-service/v1/*` | Insight: чат, история и перерасчёт карточек |
 
-| Папка | Откуда | Что изменено |
-|---|---|---|
-| корень (`up.sh`, `compose.yaml`) | [Deployment](https://github.com/Alfa-future-hack-okoAI/Deployment), ветка `integration` | всё новое: в Deployment был только README |
-| `frontend/` | [frontend](https://github.com/Alfa-future-hack-okoAI/frontend), ветка `integration` (история коммитов сохранена) | заглушки заменены запросами к Account-Service и ML-сервису, чат, вход |
-
-News-Collector-Service и Account-Service используются без изменений, ML-сервис — из своей ветки `dev` (там и маршрут для кнопки «отчёт за период»). Все три `up.sh` клонирует рядом с этой папкой, из веток `dev`. После слияния PR этот репозиторий не нужен — то же делает Deployment.
+Nginx и Vite передают `/api/*` в Go API Gateway. ML и News Collector доступны сервисам по внутренним Docker-сетям. News Collector публикует новости, Account запускает подготовку, ML формирует карточки, BI импортирует результат и отдаёт его фронтенду. Insight проверяет доступ через BI, отправляет запрос в ML и сохраняет историю в PostgreSQL.
 
 ## Запуск
 
-Нужны Docker с Compose v2, git и bash (на Windows — Git Bash).
+Понадобятся Docker с Compose v2 и PowerShell 7. Держите Product, Account-Service, News-Collector-Service, ml, Business-Impact-Service, Insight-Service и API-Gateway в общем каталоге. Скрипт распознаёт обычную раскладку и раскладку с одним вложенным каталогом репозитория. Используются текущие рабочие копии. Скрипт подготавливает отсутствующие локальные `.env` из примеров, собирает образы, запускает миграции и проверяет подписки BI до открытия интерфейса.
 
-```bash
-mkdir oko && cd oko
-git clone https://github.com/Alfa-future-hack-okoAI/product.git
-./product/up.sh
+```powershell
+pwsh -File ./up.ps1 -Workspace E:/AlfaHack
 ```
 
-`up.sh` клонирует недостающие репозитории рядом с `product/`, поднимает их по порядку и ждёт готовности. Первый запуск — 10–15 минут: сборка образов и импорт 11 тыс. пользователей в Keycloak. Повторный — около минуты, данные сохраняются.
+Интерфейс доступен на <http://localhost:8080/login>, каталог Gateway — на <http://localhost:8088/docs>, готовность — на <http://localhost:8088/readyz>. `up.sh` вызывает тот же скрипт из Bash. Для повторного запуска готовых образов добавьте `-SkipBuild`.
 
-| Что | Адрес |
-|---|---|
-| Приложение | <http://localhost:8080> |
-| ML-сервис, Swagger | <http://localhost:8090/docs> |
-| Account-Service, Swagger | <http://localhost:18400/api/account-service/docs> |
-| News-Collector-Service, Swagger | <http://localhost:28000/docs> |
+Для проверки рядом с эталонным стендом задайте другое имя и порты:
 
-Ключ к моделям — `LLM_API_KEY` в `ml/.env` (образец — `ml/.env.example`). Без ключа ML работает в режиме replay: готовые карточки и ответы из снимка `ml/snapshot/`, новые карточки собираются правилами, без модели.
-
-## Вход
-
-Регистрации нет: пользователи загружены из данных организаторов. Телефон и пароль любого пользователя — в `Account-Service/fixtures/generated/users_credentials.csv`. Файл создаётся при первом запуске, у каждого стенда свои пароли, в git он не попадает.
-
-Пользователи, для чьих компаний в снимке уже есть карточки:
-
-| Пользователь | Роль | Компании |
-|---|---|---|
-| `F_15022` | руководитель казначейства | транспорт и логистика |
-| `F_25423` | генеральный директор | обрабатывающее производство |
-| `F_82640` | финансовый директор | энергетика |
-| `F_46878` | собственник бизнеса | 4 компании, недвижимость и др. — видно переключение компаний |
-| `F_34348` | главный бухгалтер | 3 компании, финансы и др. |
-
-Найти телефон: `GET /api/account-service/auth/users?search=F_15022`.
-
-## Как устроено
-
-```text
-браузер ──► web (nginx, :8080)
-              ├─ /api/account-service/* ──► Account-Service ── Keycloak, PostgreSQL, MinIO
-              └─ /api/news/*, /api/ai/*  ──► ML-сервис
-News-Collector ──RabbitMQ news.collected──► ML: разбор новости, шаблоны, связь с компаниями
-Account ──RabbitMQ company.ai-preparation.requested──► ML: карточки под компанию и роль ──► completed
+```powershell
+pwsh -File ./up.ps1 -Workspace E:/AlfaHack -Stack oko-integration -WebPort 18080 -GatewayPort 18088
 ```
 
-- `compose.yaml` здесь — только ML-сервис и фронтенд. У News-Collector-Service и Account-Service свои compose-проекты с одинаковыми именами сервисов (`postgres`, `rabbitmq`), поэтому их не объединить через `include`. Этот проект подключается к их сетям (`account-service_default`, `news-collector-service_default`) и обращается к контейнерам по полным именам: `account-service-rabbitmq-1`, `account-service-api-1`.
-- ML читает те же CSV организаторов, что и Account-Service: из `Account-Service/fixtures/source/`. Названия компаний берутся из `Account-Service/fixtures/generated/companies_names.csv`.
-- Компанию фронтенд передаёт в ML её `external_id` (`U_*`), роль — должностью пользователя в этой компании.
+Выбранное имя определяет Compose-проекты и их тома. На первом запуске Account загружает фикстуры и импортирует пользователей в Keycloak. Телефон и пароль берутся из `.local/<имя стенда>/fixtures/users_credentials.csv`. Для проверки подходят `F_15022` и `F_46878`.
 
-## Настройки
+## Аналитика и чат
 
-Переменные окружения `up.sh` и `compose.yaml`:
+- Вход и выбор компании запускают подготовку. «Отчёт за период» передаёт выбранные 24 часа, 3 или 7 дней в Account. После завершения ML фронтенд ждёт импорт BI и открывает сводку за тот же период.
+- Период без ключа LLM отсчитывается от снимка в режиме `replay`. Ключ локальной модели настраивается в `ml/.env`.
+- BI показывает карточки с версией контекста из Account. Если готовая карточка снимка относится к другой версии контекста, новость остаётся доступной в ленте. ML может пересобрать карточку при подготовке отчёта.
+- Чат использует доверенный UUID компании и ссылки на ревизии BI. История хранится в PostgreSQL Insight. Текстовые команды обрабатывает существующий ML. Если ответ изменил профиль или карточку, BI обновляет сохранённую выдачу.
 
-| Переменная | По умолчанию | Что задаёт |
-|---|---|---|
-| `WEB_PORT`, `ML_PORT` | 8080, 8090 | порты на компьютере |
-| `ML_DIR`, `FRONTEND_DIR`, `ACCOUNT_DIR` | `../ml`, `../frontend`, `../Account-Service` | где лежат репозитории |
-| `NEWS_BRANCH`, `ACCOUNT_BRANCH`, `ML_BRANCH`, `FRONTEND_BRANCH` | `dev`, `dev`, `dev`, `main` | какие ветки клонировать |
-| `ACCOUNT_RABBITMQ_PASSWORD`, `NEWS_RABBITMQ_PASSWORD` | как в `.env.example` сервисов | пароли брокеров, если в `.env` сервисов они другие |
-| `RABBITMQ_ENABLED`, `ACCOUNT_RABBITMQ_ENABLED` | 1 | 0 — ML без очередей |
-
-## Остановить
-
-```bash
-docker compose -f product/compose.yaml down
-docker compose -f Account-Service/compose.yaml down
-docker compose -f News-Collector-Service/compose.yaml down
-```
-
-С ключом `-v` удаляются и данные: базы, загруженные документы, состояние ML.
+Секреты и сгенерированные фикстуры находятся в локальных файлах. Для диагностики используйте `docker compose ls` и журналы проектов с именем выбранного стенда.

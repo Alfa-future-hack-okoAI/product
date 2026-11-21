@@ -1,5 +1,5 @@
 import { ACCOUNT_API, apiClient } from './apiClient'
-import { requestAiPreparation } from './authService'
+import { prepareUpdatedCompany, requestAiPreparation } from './preparationService'
 import { loadSession, saveSession } from './session'
 import type {
 	BusinessProfile,
@@ -276,12 +276,12 @@ export const updateBusinessProfile = async (
 	value: BusinessProfile,
 ) => {
 	await apiClient.patch(`${ACCOUNT_API}/companies/${companyId}`, value)
-	void requestAiPreparation(companyId)
+	void prepareUpdatedCompany(companyId).catch(() => undefined)
 }
 
 export const switchActiveCompany = async (companyId: string) => {
 	const session = loadSession()
 	if (session) saveSession({ ...session, activeCompanyId: companyId })
-	void requestAiPreparation(companyId)
+	void requestAiPreparation(companyId).catch(() => undefined)
 	return { activeCompanyId: companyId }
 }

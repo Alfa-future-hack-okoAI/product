@@ -27,14 +27,15 @@ export const AnalyticsSummaryPage = () => {
 	const [params] = useSearchParams()
 	// период приходит из ленты: /analytics?period=7d
 	const period = (params.get('period') as TimePeriod | null) ?? '7d'
+	const requestId = params.get('requestId') ?? undefined
 
 	useEffect(() => {
 		const ctx = mlContext()
 		if (!ctx) return
-		retryWhileNotReady(() => fetchNewsSummary(ctx, period))
+		retryWhileNotReady(() => fetchNewsSummary(ctx, period, requestId))
 			.then(setData)
 			.catch(e => setError(apiErrorText(e, 'сводку')))
-	}, [period])
+	}, [period, requestId])
 
 	const filteredHighlights = useMemo(() => {
 		if (!data) return []

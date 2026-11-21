@@ -1,0 +1,21 @@
+services:
+  api-gateway:
+    network_mode: !reset null
+    ports:
+      - "127.0.0.1:${PRODUCT_GATEWAY_PORT:-8088}:8088"
+    environment:
+      LISTEN_ADDR: 0.0.0.0:8088
+      ACCOUNT_URL: http://account-api:8000
+      BUSINESS_IMPACT_URL: http://bi-api:8000
+      INSIGHT_URL: http://insight-service:8082
+    networks: [default, account, bi, insight]
+networks:
+  account:
+    external: true
+    name: ${PRODUCT_STACK}-account_default
+  bi:
+    external: true
+    name: ${PRODUCT_STACK}-bi_default
+  insight:
+    external: true
+    name: ${PRODUCT_STACK}-insight_default

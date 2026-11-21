@@ -1,0 +1,34 @@
+x-bi: &bi
+  image: ${PRODUCT_STACK}-bi
+  environment:
+    ML_BASE_URL: http://ml:8090
+    ACCOUNT_BASE_URL: http://account-api:8000/api/account-service
+    KEYCLOAK_URL: http://keycloak:8080
+    RABBITMQ_URL: ${PRODUCT_NEWS_BROKER}
+    ACCOUNT_RABBITMQ_URL: ${PRODUCT_ACCOUNT_BROKER}
+services:
+  postgres:
+    ports: !reset []
+  migrate:
+    <<: *bi
+  api:
+    <<: *bi
+    ports: !reset []
+    networks:
+      default:
+        aliases: [bi-api]
+      account: {}
+      ml: {}
+  ml-results-worker:
+    <<: *bi
+    networks: [default, account, news, ml]
+networks:
+  account:
+    external: true
+    name: ${PRODUCT_STACK}-account_default
+  news:
+    external: true
+    name: ${PRODUCT_STACK}-news_default
+  ml:
+    external: true
+    name: ${PRODUCT_STACK}-product_default

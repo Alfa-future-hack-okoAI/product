@@ -45,6 +45,8 @@ export interface HighlightDetails {
 
 export interface HighlightItem {
 	id: string
+	revision?: number
+	contextVersion?: string
 	relatedFeedItemId: string
 	status: ImpactStatus
 	publishedAt: string
@@ -98,6 +100,8 @@ export interface NewsFeedItem {
 	status: ImpactStatus
 	rank?: number | null // 1-10, либо null если "не анализировалась"
 	cardId?: string | null
+	cardRevision?: number
+	contextVersion?: string
 	pinned?: boolean // пользователь отметил как важное — наверху ленты
 	sameEvent?: SameEventItem[] // другие публикации о том же событии
 }

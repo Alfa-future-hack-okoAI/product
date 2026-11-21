@@ -1,9 +1,10 @@
-import { apiClient } from './apiClient'
+import { BI_API, apiClient } from './apiClient'
+import { refreshPresentation, requestAiPreparation, waitForPreparation } from './preparationService'
+import type { ImpactView } from './impactTypes'
 import { formatDateTime } from '@/lib/format'
 import type { MlContext } from './session'
 import type {
 	NewsFeedItem,
-	NewsSummaryResponse,
 	TimePeriod,
 } from '@/types/news'
 
@@ -87,7 +88,6 @@ export const MOCK_FEED_DATA: NewsFeedItem[] = [
 // Заглушки остаются для вёрстки без бэкенда: VITE_USE_MOCKS=1 npm run dev
 const USE_MOCKS = import.meta.env.VITE_USE_MOCKS === '1'
 
-// Получение ленты новостей: GET /api/news/feed (ML-сервис).
 export const fetchNewsFeed = async (
 	ctx: MlContext,
 	period: TimePeriod = '24h',
@@ -97,32 +97,40 @@ export const fetchNewsFeed = async (
 			setTimeout(() => resolve(MOCK_FEED_DATA), 700)
 		})
 	}
-	const { data } = await apiClient.get<NewsFeedItem[]>('/api/news/feed', {
-		params: { ...ctx, period, status: 'all', sortBy: 'rank' },
-	})
-	return data.map(item => ({
-		...item,
-		publishedAt: formatDateTime(item.publishedAt),
-		sameEvent: item.sameEvent?.map(x => ({
-			...x,
-			publishedAt: formatDateTime(x.publishedAt),
-		})),
-	}))
+	await waitForPreparation(ctx.companyId).catch(() => undefined)
+	await refreshPresentation(ctx.companyId).catch(() => undefined)
+	const items: NewsFeedItem[] = []
+	for (let page = 1; ; page++) {
+		const { data } = await apiClient.get<ImpactView>(`${BI_API}/feed`, {
+			params: { company_id: ctx.companyId, period, status: 'all', sort_by: 'rank',
+				collapse: true, page, page_size: 100 },
+		})
+		items.push(...data.items.map(({ article, display, card, status, rank }): NewsFeedItem => ({
+			id: display?.id ?? article.event_id,
+			type: 'news',
+			title: article.title,
+			url: article.url ?? '',
+			source: article.source,
+			publishedAt: formatDateTime(article.published_at),
+			status,
+			rank,
+			imageUrl: display?.imageUrl ?? null,
+			sourceLogo: display?.sourceLogo,
+			pinned: display?.pinned,
+			sameEvent: display?.sameEvent?.map(item => ({ ...item, publishedAt: formatDateTime(item.publishedAt) })),
+			cardId: card?.card_id,
+			cardRevision: card?.revision,
+			contextVersion: card?.context_version,
+		})))
+		if (data.items.length === 0 || items.length >= data.total) return items
+	}
 }
 
-// Запрос анализа новостей за период: POST /api/news/summary/regenerate.
-// ML достраивает карточки по самым связанным новостям периода (до 5) и
-// возвращает свежую сводку. С моделью это занимает до минуты.
 export const triggerPeriodReport = async (
 	ctx: MlContext,
 	period: TimePeriod,
-): Promise<NewsSummaryResponse | null> => {
-	if (USE_MOCKS) return null
-	const { data } = await apiClient.post<NewsSummaryResponse>(
-		'/api/news/summary/regenerate',
-		{ ...ctx, period },
-	)
-	return data
+) => {
+	return USE_MOCKS ? undefined : await requestAiPreparation(ctx.companyId, period)
 }
 
 // Меню новости: «Скрыть из ленты» / «Отметить как важное» и отмена.
@@ -136,7 +144,7 @@ export const sendFeedAction = async (
 	action: FeedAction,
 ) => {
 	if (USE_MOCKS) return
-	await apiClient.post('/api/news/feed/actions', { ...ctx, eventId, action })
+	await apiClient.post(`${BI_API}/companies/${ctx.companyId}/feed/actions`, { event_id: eventId, action })
 }
 
 // «Полезно / не полезно» под карточкой: идёт в метрики качества ML (/v1/quality)
@@ -147,9 +155,7 @@ export const sendCardFeedback = async (
 	reason?: string,
 ) => {
 	if (USE_MOCKS || !ctx.userId) return
-	await apiClient.post('/api/news/feedback', {
-		cardId,
-		userId: ctx.userId,
+	await apiClient.post(`${BI_API}/cards/${encodeURIComponent(cardId)}/feedback`, {
 		useful,
 		reason,
 	})

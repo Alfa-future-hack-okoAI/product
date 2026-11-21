@@ -75,9 +75,13 @@ export const NewsFeedPage = () => {
 	// Нажатие на "ai ↗" у конкретной новости -> редирект в чат; первый вопрос
 	// по этой новости отправляет сама страница чата, чтобы показать ответ
 	const handleDiscussSingleNews = (item: NewsFeedItem) => {
-		navigate(
-			`/ai?contextFeedItemId=${encodeURIComponent(item.id)}&title=${encodeURIComponent(item.title)}`,
-		)
+		const params = new URLSearchParams({ newsId: item.id, title: item.title })
+		if (item.cardId && item.cardRevision) {
+			params.set('cardId', item.cardId)
+			params.set('revision', String(item.cardRevision))
+			if (item.contextVersion) params.set('contextVersion', item.contextVersion)
+		}
+		navigate(`/ai?${params}`)
 	}
 
 	// Меню новости. Экран меняется сразу, ML запоминает выбор в профиле показа;
@@ -95,6 +99,7 @@ export const NewsFeedPage = () => {
 		)
 		try {
 			await sendFeedAction(ctx, item.id, action)
+			reload()
 		} catch {
 			setItems(before)
 		}
@@ -105,14 +110,16 @@ export const NewsFeedPage = () => {
 		const ctx = mlContext()
 		if (!ctx) return
 		setIsGenerating(true)
+		const params = new URLSearchParams({ period })
 		try {
-			await triggerPeriodReport(ctx, period)
+			const requestId = await triggerPeriodReport(ctx, period)
+			if (requestId) params.set('requestId', requestId)
 		} catch {
 			// сводка всё равно откроется — с уже построенными карточками
 		} finally {
 			setIsGenerating(false)
 		}
-		navigate(`/analytics?period=${period}`)
+		navigate(`/analytics?${params}`)
 	}
 
 	const currentPeriodLabel =
