@@ -18,6 +18,7 @@ services:
       # 0 — без очередей (проверка образа рядом с другим экземпляром ML)
       RABBITMQ_ENABLED: ${RABBITMQ_ENABLED:-1}
       ACCOUNT_RABBITMQ_ENABLED: ${ACCOUNT_RABBITMQ_ENABLED:-1}
+      AI_DAILY_PREPARATION_CONCURRENCY: ${PRODUCT_DAILY_PREPARATION_CONCURRENCY:-8}
     volumes:
       - ${ACCOUNT_DIR:-../Account-Service}/fixtures/source:/data:ro
       - ${PRODUCT_GENERATED_DIR:?Run up.ps1 to configure fixtures}:/names:ro
