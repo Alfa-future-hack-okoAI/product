@@ -46,6 +46,7 @@ export interface ImpactFeedItem {
 	status: ImpactStatus
 	rank: number | null
 	rank_raw: number
+	hidden_by_profile: boolean
 	analysis_id?: string | null
 	display: {
 		id?: string

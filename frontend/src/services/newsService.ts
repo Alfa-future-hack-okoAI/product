@@ -15,7 +15,7 @@ export const fetchNewsFeed = async (
 	const items: NewsFeedItem[] = []
 	for (let page = 1; ; page++) {
 		const data = page === 1 ? await readPreparedView(companyId, () => read(page)) : await read(page)
-		for (const { article, card, display, status, rank, rank_raw, analysis_id } of data.items) {
+		for (const { article, card, display, status, rank, rank_raw, hidden_by_profile, analysis_id } of data.items) {
 			items.push({
 				id: display.id ?? article.news_id,
 				title: article.title,
@@ -25,6 +25,7 @@ export const fetchNewsFeed = async (
 				imageUrl: display.imageUrl ?? undefined,
 				publishedAt: formatDateTime(article.published_at),
 				status,
+				hiddenByProfile: hidden_by_profile,
 				rank: rank ?? undefined,
 				rankRaw: rank_raw,
 				pinned: display.pinned,
