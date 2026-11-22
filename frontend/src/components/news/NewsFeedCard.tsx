@@ -70,7 +70,8 @@ export const NewsFeedCard = ({
 	const [relatedOpen, setRelatedOpen] = useState(false)
 	const menuRef = useRef<HTMLDivElement>(null)
 
-	const badge = item.hiddenByProfile ? null : STATUS_BADGE_MAP[item.status] ?? STATUS_BADGE_MAP.not_analyzed
+	// Безопасный фоллбэк, если с бэка прилетит нестандартный статус
+	const badge = STATUS_BADGE_MAP[item.status] ?? STATUS_BADGE_MAP.not_analyzed
 
 	useEffect(() => {
 		const handleClickOutside = (e: MouseEvent) => {
@@ -162,17 +163,14 @@ export const NewsFeedCard = ({
 						{item.publishedAt}
 					</span>
 
+					<span className='text-neutral-300'>•</span>
+
 					{/* Плашка статуса */}
-					{badge && (
-						<>
-							<span className='text-neutral-300'>•</span>
-							<span
-								className={cn('badge-base text-[12px] py-0 px-2', badge.className)}
-							>
-								{badge.label}
-							</span>
-						</>
-					)}
+					<span
+						className={cn('badge-base text-[12px] py-0 px-2', badge.className)}
+					>
+						{badge.label}
+					</span>
 
 					{/* Кружок ранга (от 1 до 10) */}
 					{typeof item.rank === 'number' && (
