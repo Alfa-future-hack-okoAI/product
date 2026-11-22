@@ -11,7 +11,10 @@ cleanup() { rm -rf "$temporary"; }
 trap cleanup EXIT
 cat > "$temporary/askpass" <<'ASKPASS'
 #!/usr/bin/env bash
-repository=product; app=okoai-product-web; manifest=product; image_key=PRODUCT_IMAGE; commit_key=PRODUCT_COMMIT; context=frontend
+case "$1" in
+  *Username*) printf '%s\n' x-access-token ;;
+  *) printf '%s\n' "$DEPLOYMENT_TOKEN" ;;
+esac
 ASKPASS
 chmod 700 "$temporary/askpass"
 export GIT_ASKPASS="$temporary/askpass" GIT_TERMINAL_PROMPT=0
