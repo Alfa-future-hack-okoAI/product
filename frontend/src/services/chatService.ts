@@ -1,22 +1,10 @@
 import { isAxiosError } from 'axios'
-import { INSIGHT_API, apiClient } from './apiClient'
-import { waitForPreparation } from './preparationService'
-import type { MlContext } from './session'
+import { impactClient, insightClient } from './apiClient'
+import { ensureCompanyAnalysis, refreshPresentation } from './preparationService'
+import type { AiChatReplyResponse, AiSourceCitation } from '@/types/ai'
+import type { ImpactCard } from './impactTypes'
 
-export interface ChatCitation {
-	id: string
-	label: string // «B6», «N2» — так источник помечен в тексте ответа: [B6]
-	title: string
-	url: string | null
-	quote?: string // дословный фрагмент источника
-	isBankAnalytics: boolean
-}
-
-export interface ChatReply {
-	replyId: string
-	createdAt: string
-	content: string
-	citations: ChatCitation[]
+interface ChatReply extends AiChatReplyResponse {
 	disclaimer?: string
 	conversation_id?: string
 	card?: unknown
@@ -24,13 +12,6 @@ export interface ChatReply {
 	profile?: unknown
 	applied?: unknown
 	presentation_sync?: 'pending' | 'synced'
-	trace: {
-		status: string
-		statusDescription: string
-		model: string | null
-		executedSteps: string[]
-		companyFactorsUsed: string[]
-	}
 }
 
 export interface ChatCard {
@@ -47,19 +28,19 @@ interface Turn {
 	response?: ChatReply
 }
 
-const conversationKey = (ctx: MlContext) => `oko:conversation:${ctx.userId}:${ctx.companyId}`
+const conversationKey = (companyId: string) => `oko:conversation:${localStorage.getItem('user_id')}:${companyId}`
 
-export const fetchChatHistory = async (ctx: MlContext): Promise<Turn[]> => {
-	const key = conversationKey(ctx)
+export const fetchChatHistory = async (companyId: string): Promise<Turn[]> => {
+	const key = conversationKey(companyId)
 	const id = localStorage.getItem(key)
 	if (!id) return []
 	const turns: Turn[] = []
 	let cursor = 0
 	try {
 		for (;;) {
-			const { data } = await apiClient.get<{ turns: Turn[]; next_after_sequence?: number }>(
-				`${INSIGHT_API}/conversations/${encodeURIComponent(id)}/history`,
-				{ params: { company_id: ctx.companyId, after_sequence: cursor } },
+			const { data } = await insightClient.get<{ turns: Turn[]; next_after_sequence?: number }>(
+				`/conversations/${encodeURIComponent(id)}/history`,
+				{ params: { company_id: companyId, after_sequence: cursor } },
 			)
 			turns.push(...data.turns)
 			if (!data.next_after_sequence || data.next_after_sequence <= cursor) return turns
@@ -73,14 +54,14 @@ export const fetchChatHistory = async (ctx: MlContext): Promise<Turn[]> => {
 }
 
 export const sendChatMessage = async (
-	ctx: MlContext,
+	companyId: string,
 	message: string,
 	card?: ChatCard,
 ): Promise<ChatReply> => {
-	await waitForPreparation(ctx.companyId)
-	const storageKey = conversationKey(ctx)
+	await ensureCompanyAnalysis(companyId, { resumeOnly: true })
+	const storageKey = conversationKey(companyId)
 	const body = {
-		company_id: ctx.companyId,
+		company_id: companyId,
 		message,
 		conversation_id: localStorage.getItem(storageKey) ?? undefined,
 		card_id: card?.id,
@@ -90,7 +71,7 @@ export const sendChatMessage = async (
 	const key = crypto.randomUUID()
 	for (let attempt = 0; ; attempt++) {
 		try {
-			const { data } = await apiClient.post<ChatReply>(`${INSIGHT_API}/chat`, body, {
+			const { data } = await insightClient.post<ChatReply>('/chat', body, {
 				headers: { 'Idempotency-Key': key },
 				timeout: 215_000,
 			})
@@ -108,4 +89,21 @@ export const sendChatMessage = async (
 			if (attempt >= 1 || (status !== undefined && status !== 502 && status !== 504)) throw error
 		}
 	}
+}
+
+export function chatCitations(citations: AiSourceCitation[] = []): AiSourceCitation[] {
+	return citations.map(citation => ({ ...citation, sourceName: citation.sourceName ??
+		(citation.isBankAnalytics ? 'Аналитика Альфа-Банка' : 'Новость') }))
+}
+
+export async function syncChatChanges(companyId: string, reply: ChatReply, card?: ChatCard) {
+	if (reply.company) await ensureCompanyAnalysis(companyId, { force: true })
+	if (reply.company || (reply.profile || reply.card) && reply.presentation_sync !== 'synced') {
+		await refreshPresentation(companyId)
+	}
+	if (!card || (!reply.card && !reply.company)) return card
+	const { data } = await impactClient.get<Pick<ImpactCard, 'revision' | 'context_version'>>(
+		`/cards/${encodeURIComponent(card.id)}`,
+	)
+	return { id: card.id, revision: data.revision, contextVersion: data.context_version }
 }

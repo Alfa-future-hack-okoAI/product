@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { CardCitation } from '@/types/news'
+import type { CardCitation } from '@/types/analytics'
 import { cn } from '@/lib/utils'
 
 // «На чём основано»: признаки компании, которые учла карточка, и дословные

@@ -1,103 +1,310 @@
-import { useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { ChatWindow } from '@/components/ai-chat/ChatWindow'
-import type { ChatMessage } from '@/components/ai-chat/MessageBubble'
-import { fetchChatHistory, sendChatMessage, type ChatCard } from '@/services/chatService'
-import { prepareUpdatedCompany, refreshPresentation } from '@/services/preparationService'
-import { BI_API, apiClient } from '@/services/apiClient'
-import { mlContext } from '@/services/session'
+import { useState, useEffect, useRef } from 'react'
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom'
+import { motion } from 'framer-motion'
+import { Menu, ArrowUp } from 'feather-icons-react'
+import type { AiDigestResponse, ChatMessage } from '@/types/ai'
+import type { TimePeriod } from '@/types/news'
+import {
+	fetchAiDigest,
+	fetchAnalyticsReport,
+} from '@/services/aiService'
+import { chatCitations, fetchChatHistory, sendChatMessage, syncChatChanges, type ChatCard } from '@/services/chatService'
+import { getSavedActiveCompanyId, isSavedCompanyAddedByInn } from '@/services/profileService'
+import { AiDigestBlock } from '@/components/ai-chat/AiDigestBlock'
+import { ChatMessageItem } from '@/components/ai-chat/ChatMessageItem'
+import { AiAboutModal } from '@/components/modals/AiAboutModal'
+import { AiWarningModal } from '@/components/modals/AiWarningModal'
+import {
+	HoverCard,
+	HoverCardContent,
+	HoverCardTrigger,
+} from '@/components/ui/hover-card'
+import okoLogoRed from '@/assets/oko-logo-ai.svg'
 
-// Чат «Око AI». Переход из ленты по кнопке «ai ↗» приносит в адресе
-// contextFeedItemId и заголовок новости: первый вопрос по ней задаётся сам.
+const NEWS_QUESTION = 'Что эта новость значит для моей компании и что делать?'
+
+// Как пришли в чат:
+// /ai                                — дайджест из Business Impact и история Insight
+// /ai?contextFeedItemId=<id>         — «ai ↗» у новости: сразу вопрос про неё
+// /ai?from=analytics&period=7d       — «обсудить с ии» на аналитике: сводка текстом и вопросы для начала
 export const AiChatPage = () => {
-	const [params] = useSearchParams()
-	const [messages, setMessages] = useState<ChatMessage[]>([])
-	const [isSending, setIsSending] = useState(false)
-	const newsId = params.get('newsId')
-	const contextTitle = params.get('title')
-	const cardId = params.get('cardId')
-	const revision = Number(params.get('revision'))
-	const contextVersion = params.get('contextVersion') ?? undefined
-	const card = useRef<ChatCard | undefined>(cardId && revision > 0 ? { id: cardId, revision, contextVersion } : undefined)
-	const started = useRef(false)
+	const companyId = getSavedActiveCompanyId()
+	const { search } = useLocation()
+	if (!companyId) return <Navigate to='/profile' replace />
+	return <AiChat key={`${companyId}:${search}`} companyId={companyId} />
+}
 
-	const send = async (text: string) => {
-		const ctx = mlContext()
-		if (!ctx) return
-		setMessages(m => [...m, { id: crypto.randomUUID(), author: 'user', text }])
-		setIsSending(true)
+const AiChat = ({ companyId }: { companyId: string }) => {
+	const isInnCompany = isSavedCompanyAddedByInn()
+	const [searchParams] = useSearchParams()
+	const contextFeedItemId = searchParams.get('contextFeedItemId') || undefined
+	const title = searchParams.get('title')
+	const cardId = searchParams.get('cardId')
+	const revision = Number(searchParams.get('revision'))
+	const card = useRef<ChatCard | undefined>(cardId && revision > 0 ? {
+		id: cardId, revision, contextVersion: searchParams.get('contextVersion') ?? undefined,
+	} : undefined)
+	const fromAnalytics = searchParams.get('from') === 'analytics'
+	const requestedPeriod = searchParams.get('period')
+	const period: TimePeriod = requestedPeriod === '24h' || requestedPeriod === '3d' ? requestedPeriod : '7d'
+	const requestId = searchParams.get('requestId') ?? undefined
+	const newsQuestion = title ? `Что новость «${title}» значит для моей компании и что делать?` : NEWS_QUESTION
+
+	const scrollContainerRef = useRef<HTMLDivElement>(null)
+
+	const [digest, setDigest] = useState<AiDigestResponse | null>(null)
+	// первое сообщение пользователя зависит от того, откуда пришли в чат
+	const [messages, setMessages] = useState<ChatMessage[]>(() => [
+		{
+			id: 'initial_user_msg',
+			role: 'user',
+			content: contextFeedItemId
+				? newsQuestion
+				: fromAnalytics
+					? 'Расскажи об аналитике за период'
+					: 'Око, привет! Сгенерируй мне свежий отчет с учетом новостей',
+		},
+	])
+	const [inputValue, setInputValue] = useState('')
+	const [isGenerating, setIsGenerating] = useState(!isInnCompany)
+	const messagesEndRef = useRef<HTMLDivElement>(null)
+
+	// Автоскролл контейнера вниз при добавлении сообщений или смене статуса генерации
+	useEffect(() => {
+		const container = scrollContainerRef.current
+		if (container) {
+			// Прокручиваем контейнер в самый низ
+			container.scrollTo({
+				top: container.scrollHeight,
+				behavior: 'smooth',
+			})
+		}
+	}, [messages.length, isGenerating])
+
+	// Отключаем анимацию печати у сообщения после того, как оно один раз напечаталось
+	const handleStreamComplete = (msgId: string) => {
+		setMessages(prev =>
+			prev.map(m => (m.id === msgId ? { ...m, isStreaming: false } : m)),
+		)
+	}
+
+	const addError = (text: string) =>
+		setMessages(prev => [
+			...prev,
+			{ id: `error_${Date.now()}`, role: 'assistant', content: text },
+		])
+
+	// ответ ИИ на уже показанный вопрос: состояние меняется только после ответа сети
+	const answer = async (text: string) => {
 		try {
-			const reply = await sendChatMessage(ctx, text, card.current)
-			setMessages(m => [
-				...m,
-				{ id: reply.replyId, author: 'assistant', reply },
-			])
-			if (reply.profile || reply.card || reply.company) {
-				try {
-					if (reply.company) await prepareUpdatedCompany(ctx.companyId)
-					if (reply.company || reply.presentation_sync !== 'synced') await refreshPresentation(ctx.companyId)
-					if (card.current && (reply.card || reply.company)) {
-						const { data } = await apiClient.get<{ revision: number; context_version: string }>(
-							`${BI_API}/cards/${encodeURIComponent(card.current.id)}`,
-						)
-						card.current = { id: card.current.id, revision: data.revision, contextVersion: data.context_version }
-					}
-				} catch {
-					setMessages(m => [...m, { id: crypto.randomUUID(), author: 'error',
-						text: 'Изменение принято. Новая версия аналитики пока не появилась в Business Impact.' }])
-				}
-			}
-		} catch (error) {
-			setMessages(m => [
-				...m,
+			const reply = await sendChatMessage(companyId, text, card.current)
+			setMessages(prev => [
+				...prev,
 				{
-					id: crypto.randomUUID(),
-					author: 'error',
-					text: error instanceof Error && error.message.startsWith('Исход запроса')
-						? error.message : 'Око AI не ответил. Проверьте актуальность карточки и попробуйте ещё раз.',
+					id: reply.replyId,
+					role: 'assistant',
+					content: reply.content,
+					citations: chatCitations(reply.citations),
+					trace: reply.trace,
+					isStreaming: true,
 				},
 			])
+			try {
+				card.current = await syncChatChanges(companyId, reply, card.current)
+			} catch {
+				addError('Изменение принято. Новая версия аналитики пока не появилась в Business Impact.')
+			}
+		} catch (error) {
+			addError(error instanceof Error && error.message.startsWith('Исход запроса')
+				? error.message : 'Око AI сейчас не ответил. Попробуйте ещё раз через минуту.')
 		} finally {
-			setIsSending(false)
+			setIsGenerating(false)
 		}
 	}
 
+	const ask = (text: string) => {
+		setMessages(prev => [
+			...prev,
+			{ id: `user_${Date.now()}`, role: 'user', content: text },
+		])
+		setIsGenerating(true)
+		answer(text)
+	}
+
+	// При повторном открытии новости используем сохранённый ответ Insight.
 	useEffect(() => {
-		const ctx = mlContext()
-		if (!ctx) return
+		if (isInnCompany) return
 		let cancelled = false
-		const question = contextTitle
-			? `Что новость «${contextTitle}» значит для моей компании и что сделать?`
-			: 'Что эта новость значит для моей компании и что сделать?'
-		void fetchChatHistory(ctx).then(turns => {
+		void fetchChatHistory(companyId).then(async turns => {
 			if (cancelled) return
-			const messages: ChatMessage[] = []
+			const history: ChatMessage[] = []
 			for (const turn of turns) {
-				messages.push({ id: `turn-${turn.sequence}`, author: 'user', text: turn.message })
-				if (turn.response) messages.push({ id: turn.response.replyId, author: 'assistant', reply: turn.response })
-				else if (turn.status === 'outcome_unknown') messages.push({ id: `unknown-${turn.sequence}`,
-					author: 'error', text: 'Исход запроса неизвестен.' })
+				history.push({ id: `turn_${turn.sequence}`, role: 'user', content: turn.message })
+				if (turn.response) history.push({ id: turn.response.replyId, role: 'assistant', content: turn.response.content,
+					citations: chatCitations(turn.response.citations), trace: turn.response.trace })
+				else if (turn.status === 'outcome_unknown') history.push({ id: `unknown_${turn.sequence}`, role: 'assistant',
+					content: 'Исход запроса неизвестен.' })
 			}
-			setMessages(messages)
-			if (newsId && !started.current && !turns.some(turn => turn.message === question && (turn.card_id ?? null) === cardId)) {
-				started.current = true
-				void send(question)
+			if (contextFeedItemId) {
+				const asked = turns.some(turn => turn.message === newsQuestion && (turn.card_id ?? null) === cardId)
+				setMessages(prev => asked ? history : [...prev, ...history])
+				if (!asked) await answer(newsQuestion)
+			} else if (fromAnalytics) {
+				const report = await fetchAnalyticsReport(companyId, period, requestId)
+				if (!cancelled) setMessages(prev => [...prev, {
+					id: 'analytics_report', role: 'assistant', ...report, isStreaming: true,
+				}, ...history])
+			} else {
+				const freshDigest = await fetchAiDigest(companyId)
+				if (!cancelled) {
+					setDigest(freshDigest)
+					setMessages(prev => [...prev, ...history])
+				}
 			}
 		}).catch(() => {
-			if (!cancelled) setMessages([{ id: 'history-error', author: 'error', text: 'Не удалось загрузить историю диалога.' }])
-		})
+			if (!cancelled) addError('Не удалось загрузить диалог или аналитику. Попробуйте ещё раз.')
+		}).finally(() => { if (!cancelled) setIsGenerating(false) })
 		return () => { cancelled = true }
-		// eslint-disable-next-line react-hooks/exhaustive-deps -- загрузка истории при открытии чата
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [])
 
+	const handleSendMessage = async (e?: React.FormEvent) => {
+		e?.preventDefault()
+		const trimmed = inputValue.trim()
+		if (!trimmed || isGenerating) return
+		setInputValue('')
+		ask(trimmed)
+	}
+
+	const handleSuggestion = (text: string) => {
+		if (!isGenerating) ask(text)
+	}
+
+	// Компания добавлена по ИНН: транзакционных данных нет — чат, как и аналитика, в разработке
+	if (isInnCompany) {
+		return (
+			<div className='bg-[#F2F3F5]'>
+				<div className='mx-auto flex flex-col gap-5'>
+					<div className='bg-white rounded-2xl text-center border border-neutral-100 flex flex-col items-center justify-center min-h-[70vh]'>
+						<div className='w-16 h-16 bg-neutral-50 rounded-full flex items-center justify-center mb-4'>
+							<span className='text-2xl'>🛠️</span>
+						</div>
+						<h3 className='text-lg font-semibold text-[#222224] mb-2'>
+							Око AI в разработке
+						</h3>
+						<p className='text-sm text-neutral-500 max-w-sm'>
+							Эта компания была добавлена по ИНН. Для ответов ИИ с учётом вашего
+							бизнеса пока недостаточно транзакционных данных — функционал
+							находится в разработке.
+						</p>
+					</div>
+				</div>
+			</div>
+		)
+	}
+
 	return (
-		<div className='summary-section max-w-5xl mx-auto'>
-			<h2 className='text-lg font-bold mb-1'>Око AI</h2>
-			<p className='text-sm text-neutral-500 mb-4'>
-				Ответы — со ссылками на новости и аналитику Альфа-Банка. Нажмите на
-				источник, чтобы увидеть цитату.
-			</p>
-			<ChatWindow messages={messages} isSending={isSending} onSend={send} />
+		<div className='bg-[#F2F3F5]'>
+			<div className='max-w-5xl mx-auto'>
+				<div className='ai-chat-container'>
+					{/* 1. Фиксированная шапка внутри окна чата */}
+					<div className='chat-header px-4 sm:px-6'>
+						<div className='flex items-center gap-3'>
+							{/* История диалогов пока не сделана: кнопка остаётся, по наведению — подсказка */}
+							<HoverCard openDelay={100} closeDelay={100}>
+								<HoverCardTrigger asChild>
+									<button
+										type='button'
+										className='p-1.5 -ml-1.5 rounded-full cursor-pointer text-[#222224] hover:bg-neutral-100 transition-colors cursor-default'
+										aria-label='Меню чата: функционал в разработке'
+									>
+										<Menu className='w-5 h-5' />
+									</button>
+								</HoverCardTrigger>
+								<HoverCardContent
+									side='bottom'
+									align='start'
+									sideOffset={6}
+									className='w-auto px-3 py-2 rounded-2xl bg-white border border-neutral-200/90 shadow-xl text-xs text-[#222224]'
+								>
+									Меню и настройки чата находятся в разработке
+								</HoverCardContent>
+							</HoverCard>
+							<h1 className='text-2xl font-semibold text-[#222224]'>Око AI</h1>
+						</div>
+
+						<img
+							src={okoLogoRed}
+							alt='Око AI'
+							className='w-7 h-7 object-contain'
+						/>
+					</div>
+					{/* 2. Прокручиваемая область: Дайджест + бесконечный список сообщений */}
+					<div className='chat-scroll px-4 sm:px-6' ref={scrollContainerRef}>
+						{messages.slice(0, 1).map(msg => (
+							<ChatMessageItem key={msg.id} message={msg} />
+						))}
+						{digest && <AiDigestBlock digest={digest} />}
+
+						<div className='flex flex-col gap-5'>
+							{messages.slice(1).map(msg => (
+								<ChatMessageItem
+									key={msg.id}
+									message={msg}
+									onStreamComplete={handleStreamComplete}
+									onSuggestion={handleSuggestion}
+								/>
+							))}
+
+							{isGenerating && (
+								<div className='flex items-center gap-2.5 py-2 text-[15px] font-medium text-[#222224]'>
+									<motion.span
+										animate={{ scale: [1, 1.35, 1] }}
+										transition={{
+											duration: 1.4,
+											repeat: Infinity,
+											ease: 'easeInOut',
+										}}
+										className='w-2 h-2 rounded-full bg-[#222224] inline-block shrink-0'
+									/>
+									<span>Смотрю новости и рассчитываю показатели...</span>
+								</div>
+							)}
+							<div ref={messagesEndRef} />
+						</div>
+					</div>
+
+					{/* 3. Фиксированный низ: Инпут и дисклеймер */}
+					<div className='shrink-0'>
+						<form onSubmit={handleSendMessage} className='ai-input-wrapper'>
+							<input
+								type='text'
+								value={inputValue}
+								onChange={e => setInputValue(e.target.value)}
+								placeholder='Спросите Око'
+								className='w-full bg-transparent text-[15px] text-[#222224] placeholder:text-neutral-500 outline-none'
+							/>
+							<button
+								type='submit'
+								disabled={!inputValue.trim() || isGenerating}
+								className='w-8 h-8 rounded-full bg-[#E5E7EB] text-[#222224] inline-flex items-center justify-center hover:bg-neutral-300 transition-colors cursor-pointer disabled:opacity-50 shrink-0'
+							>
+								<ArrowUp className='w-4 h-4' />
+							</button>
+						</form>
+
+						<div className='mt-2.5 text-center text-xs text-neutral-400 leading-tight'>
+							<div className='flex flex-wrap items-center justify-center gap-x-1'>
+								<span>Око AI работает на основе</span>
+								<AiAboutModal />
+								<span>и</span>
+								<AiWarningModal />
+							</div>
+							<p>Не является индивидуальной финансовой рекомендацией</p>
+						</div>
+					</div>
+				</div>
+			</div>
 		</div>
 	)
 }

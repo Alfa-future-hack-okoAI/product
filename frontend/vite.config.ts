@@ -1,23 +1,22 @@
 import path from 'path'
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 // https://vitejs.dev/config/
-export default defineConfig(({ mode }) => {
-	const env = loadEnv(mode, process.cwd(), '')
-	// Куда dev-сервер пересылает запросы API (в контейнере то же делает nginx.conf)
-	const gatewayUrl = env.GATEWAY_API_URL ?? 'http://localhost:8088'
-	return {
-		plugins: [react()],
-		resolve: {
-			alias: {
-				'@': path.resolve(__dirname, './src'),
+export default defineConfig({
+	plugins: [react()],
+	resolve: {
+		alias: {
+			'@': path.resolve(import.meta.dirname, './src'),
+		},
+	},
+	server: {
+		port: 5173,
+		proxy: {
+			'/api': {
+				target: process.env.PRODUCT_GATEWAY_URL ?? 'http://localhost:18088',
+				changeOrigin: true,
 			},
 		},
-		server: {
-			proxy: {
-				'/api': { target: gatewayUrl, changeOrigin: true },
-			},
-		},
-	}
+	},
 })

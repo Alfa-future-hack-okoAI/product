@@ -1,142 +1,91 @@
-import { isAxiosError } from 'axios'
+import axios from 'axios'
+import { apiClient, impactClient } from './apiClient'
+import { createPreparationCoordinator } from './preparationFlow'
+import type { Preparation, PreparationOptions } from './preparationFlow'
+
 import type { TimePeriod } from '@/types/news'
-import { ACCOUNT_API, BI_API, apiClient } from './apiClient'
-import { loadSession } from './session'
 
-interface Preparation {
-	request_id: string
-	status: 'pending' | 'queued' | 'ready' | 'failed'
-	error?: { message: string }
-}
-
-interface SavedPreparation {
-	key: string
-	requestId?: string
-}
-
-const running = new Map<string, Promise<string>>()
-const presentationRefreshes = new Map<string, Promise<boolean>>()
-const presentationUpdatedAt = new Map<string, number>()
-const PRESENTATION_REFRESH_INTERVAL_MS = 30_000
-
-const storageKey = (companyId: string, period?: TimePeriod) =>
-	`oko:preparation:${loadSession()?.user.id}:${companyId}:${period ?? 'auto'}`
-
-const loadPreparation = (key: string): SavedPreparation | null => {
-	try {
-		return JSON.parse(sessionStorage.getItem(key) ?? 'null') as SavedPreparation | null
-	} catch {
-		return null
-	}
-}
-
-export const requestAiPreparation = (companyId: string, period?: TimePeriod) => {
-	const key = storageKey(companyId, period)
-	const active = running.get(key)
-	if (active) return active
-	const presentationKey = storageKey(companyId)
-	const promise = runPreparation(companyId, period, key).then(requestId => {
-		presentationUpdatedAt.set(presentationKey, Date.now())
-		return requestId
-	}).finally(() => running.delete(key))
-	running.set(key, promise)
-	return promise
-}
-
-async function runPreparation(companyId: string, period: TimePeriod | undefined, key: string) {
-	const saved = loadPreparation(key) ?? { key: crypto.randomUUID() }
-	const path = `${ACCOUNT_API}/companies/${companyId}/ai-preparations`
-	sessionStorage.setItem(key, JSON.stringify(saved))
-	const deadline = Date.now() + 5 * 60_000
-	if (!saved.requestId) {
-		try {
-			const { data } = await apiClient.post<Preparation>(path, period ? { period } : {}, {
-				headers: { 'Idempotency-Key': saved.key },
-			})
-			saved.requestId = data.request_id
-			sessionStorage.setItem(key, JSON.stringify(saved))
-		} catch (error) {
-			if (isAxiosError(error) && error.response && [403, 404, 409, 422].includes(error.response.status)) {
-				sessionStorage.removeItem(key)
+const prepare = createPreparationCoordinator({
+	api: {
+		async available(companyId) {
+			const { data } = await apiClient.get(`/companies/${companyId}`)
+			return data.source !== 'checko' && data.ai_preparation_available !== false
+		},
+		async hasAnalysis(companyId) {
+			const { data } = await impactClient.get('/summary', { params: { company_id: companyId, period: '7d', collapse: true } })
+			return data.analysis?.status === 'ready' || data.analysis?.status === 'partial'
+		},
+		async start(companyId, key, period) {
+			const { data } = await apiClient.post<Preparation>(`/companies/${companyId}/ai-preparations`,
+				period ? { period } : {}, { headers: { 'Idempotency-Key': key } })
+			return data
+		},
+		async status(companyId, requestId) {
+			const { data } = await apiClient.get<Preparation>(`/companies/${companyId}/ai-preparations/${requestId}`)
+			return data
+		},
+		async sync(requestId) {
+			try { return (await impactClient.get(`/analyses/${requestId}/sync`)).data }
+			catch (error) {
+				if (axios.isAxiosError(error) && error.response?.status === 404) return { state: 'waiting' }
+				throw error
 			}
-			throw error
-		}
-	}
+		},
+	},
+	storage: window.localStorage,
+	uuid: () => crypto.randomUUID(),
+	sleep: () => new Promise(resolve => setTimeout(resolve, 1500)),
+	now: () => Date.now(),
+})
 
-	let ready = false
-	while (Date.now() < deadline) {
-		if (!ready) {
-			const { data } = await apiClient.get<Preparation>(`${path}/${saved.requestId}`)
-			if (data.status === 'failed') {
-				sessionStorage.removeItem(key)
-				throw new Error(data.error?.message ?? 'Не удалось подготовить аналитику.')
-			}
-			ready = data.status === 'ready'
-		}
-		if (ready) {
-			const { data } = await apiClient.get<{ state: string }>(
-				`${BI_API}/analyses/${saved.requestId}/sync`,
-				{ validateStatus: status => status === 200 || status === 404 },
-			)
-			if (data.state === 'synced') {
-				sessionStorage.removeItem(key)
-				return saved.requestId!
-			}
-			if (data.state === 'blocked') {
-				sessionStorage.removeItem(key)
-				throw new Error('Анализ готов, но Business Impact не смог его импортировать.')
-			}
-		}
-		await new Promise(resolve => setTimeout(resolve, 1500))
-	}
-	throw new Error('Аналитика ещё готовится. Обновите страницу позже.')
+export async function ensureCompanyAnalysis(companyId: string, options?: PreparationOptions) {
+	const id = localStorage.getItem('user_id') ?? (await apiClient.get<{ id: string }>('/users/me')).data.id
+	localStorage.setItem('user_id', id)
+	return prepare(id, companyId, options)
 }
 
-export const waitForPreparation = async (companyId: string) => {
-	const key = storageKey(companyId)
-	const active = running.get(key)
-	if (active) return active
-	if (loadPreparation(key)) return requestAiPreparation(companyId)
-}
+export const triggerPeriodReport = (companyId: string, period: TimePeriod) =>
+	ensureCompanyAnalysis(companyId, { period })
 
-export const readPreparedView = async <T extends { analysis: unknown }>(
-	companyId: string,
-	read: () => Promise<T>,
-): Promise<T> => {
+export async function readPreparedView<T extends { analysis: unknown }>(
+	companyId: string, read: () => Promise<T>,
+): Promise<T> {
 	const saved = await read()
 	if (saved.analysis) return saved
-	const prepared = await waitForPreparation(companyId).catch(() => undefined)
+	const prepared = await ensureCompanyAnalysis(companyId, { resumeOnly: true }).catch(() => undefined)
 	return prepared ? read() : saved
 }
 
-export const prepareUpdatedCompany = async (companyId: string) => {
-	await waitForPreparation(companyId).catch(() => undefined)
-	const key = storageKey(companyId)
-	sessionStorage.removeItem(key)
-	await requestAiPreparation(companyId)
-}
-
-export const refreshPresentation = async (companyId: string) => {
-	const key = storageKey(companyId)
-	const response = await apiClient.post(`${BI_API}/companies/${companyId}/presentation/refresh`, undefined, {
+export async function refreshPresentation(companyId: string): Promise<boolean> {
+	const response = await impactClient.post(`/companies/${companyId}/presentation/refresh`, undefined, {
 		validateStatus: status => status === 204 || status === 404,
 	})
-	if (response.status !== 204) return false
-	presentationUpdatedAt.set(key, Date.now())
-	return true
+	return response.status === 204
 }
 
-export const revalidatePresentation = (companyId: string, force = false): Promise<boolean> => {
-	if (import.meta.env.VITE_USE_MOCKS === '1') return Promise.resolve(false)
-	const key = storageKey(companyId)
-	const active = presentationRefreshes.get(key)
+const refreshes = new Map<string, Promise<boolean>>()
+const refreshedAt = new Map<string, number>()
+
+export function revalidatePresentation(companyId: string, force = false): Promise<boolean> {
+	const key = `${localStorage.getItem('user_id')}:${companyId}`
+	const active = refreshes.get(key)
 	if (active) return active
-	if (!force && Date.now() - (presentationUpdatedAt.get(key) ?? 0) < PRESENTATION_REFRESH_INTERVAL_MS) {
-		return Promise.resolve(false)
+	if (!force && Date.now() - (refreshedAt.get(key) ?? 0) < 30_000) return Promise.resolve(false)
+	const promise = ensureCompanyAnalysis(companyId, { resumeOnly: true }).catch(() => undefined)
+		.then(prepared => prepared ? true : refreshPresentation(companyId))
+		.then(updated => {
+			if (updated) refreshedAt.set(key, Date.now())
+			return updated
+		}).finally(() => refreshes.delete(key))
+	refreshes.set(key, promise)
+	return promise
+}
+
+export function analysisErrorMessage(error: unknown): string {
+	if (axios.isAxiosError(error)) {
+		const detail = error.response?.data?.detail
+		if (typeof detail === 'string') return detail
+		return 'Не удалось связаться с сервисом аналитики. Повторите попытку.'
 	}
-	const refresh = waitForPreparation(companyId).catch(() => undefined).then(prepared =>
-		prepared ? true : refreshPresentation(companyId),
-	).finally(() => presentationRefreshes.delete(key))
-	presentationRefreshes.set(key, refresh)
-	return refresh
+	return error instanceof Error ? error.message : 'Не удалось загрузить аналитику.'
 }

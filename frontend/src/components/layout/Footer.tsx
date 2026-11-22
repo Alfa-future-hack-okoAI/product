@@ -1,5 +1,5 @@
 import okoLogo from '@/assets/oko-logo.svg'
-import { DisclaimerModal } from '../modals/DiclaimerModal'
+import { DisclaimerModal } from '../modals/DisclaimerModal'
 import { NotFinRecModal } from '../modals/NotFinRecModal'
 
 export const Footer = () => {

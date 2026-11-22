@@ -1,15 +1,16 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ChevronDown } from 'feather-icons-react'
-import type { HighlightItem, ImpactStatus } from '@/types/news'
+import { ChevronDown, ArrowUpRight } from 'feather-icons-react'
+import { Link } from 'react-router-dom'
+import type { HighlightItem, ImpactStatus } from '@/types/analytics'
 import { cn } from '@/lib/utils'
+import { CardFeedback } from './CardFeedback'
 import { CardEvidence } from './CardEvidence'
 import { ClaimList } from './ClaimList'
-import { CardFeedback } from './CardFeedback'
 
 const STATUS_MAP: Record<ImpactStatus, { label: string; className: string }> = {
 	high_risk: { label: 'высокий риск', className: 'badge-risk' },
+	risk: { label: 'риск', className: 'badge-risk' },
 	opportunity: { label: 'возможность', className: 'badge-opportunity' },
 	unaccounted: { label: 'не учтено', className: 'badge-unaccounted' },
 	not_analyzed: { label: 'не учтено', className: 'badge-unaccounted' },
@@ -17,58 +18,66 @@ const STATUS_MAP: Record<ImpactStatus, { label: string; className: string }> = {
 
 interface HighlightCardProps {
 	item: HighlightItem
+	index: number
 }
 
 export const HighlightCard = ({ item }: HighlightCardProps) => {
 	const [isExpanded, setIsExpanded] = useState(false)
-	const navigate = useNavigate()
-	const badge = STATUS_MAP[item.status]
-	const hasDetails = Boolean(item.details)
-	const hypotheses = item.details?.reasoningBasis.hypotheses ?? []
+	const badge = STATUS_MAP[item.status] ?? STATUS_MAP.high_risk
+
+	const details = item.details
+	const hasDetails = Boolean(
+		details &&
+		(details.whatHappened?.length > 0 ||
+			details.whyImportant?.length > 0 ||
+			details.consequences?.length > 0 ||
+			details.actions?.length > 0 ||
+			details.bankView?.length > 0 ||
+			details.hypotheses?.length > 0),
+	)
 
 	return (
-		<div className='highlight-card'>
+		<motion.div className='highlight-card'>
 			{/* Верхняя строка: бейдж статуса + дата */}
 			<div className='flex items-center justify-between gap-2 mb-3'>
-				<span className='flex items-center gap-2'>
-					<span className={cn('badge-base', badge.className)}>
-						{badge.label}
-					</span>
-					{/* Модель была недоступна: карточка собрана правилами из цитат, без выводов модели */}
-					{item.generatedBy === 'rules' && (
-						<span
-							className='badge-base bg-[#EFEFEF] text-[#6C6C6C] border-none text-xs'
-							title='Модель была недоступна: факты и позиция банка — дословные цитаты, последствия не оценены'
-						>
-							без модели
-						</span>
-					)}
-				</span>
-				<span className='badge-base bg-[#EFEFEF] border-none text-[#6C6C6C] text-xs'>
+				<div className='flex items-center gap-2'>
+					<span className={cn('badge-base', badge.className)}>{badge.label}</span>
+					{item.generatedBy === 'rules' && <span className='badge-base bg-[#EFEFEF] border-none text-[#6C6C6C]'>без модели</span>}
+				</div>
+				<span className='badge-base bg-[#EFEFEF] border-none text-[#6C6C6C] text-xs tabular-nums'>
 					{item.publishedAt}
 				</span>
 			</div>
 
-			{/* Заголовок события */}
+			{/* Заголовок события (из article.title) */}
 			<h3 className='text-[17px] font-semibold leading-snug text-[#222224] mb-2'>
-				{item.whatHappened}
+				{item.url && item.url !== '#' ? (
+					<a
+						href={item.url}
+						target='_blank'
+						rel='noopener noreferrer'
+						className='no-underline group inline-flex items-baseline gap-1 text-[#222224] hover:text-[#EF3124] transition-colors'
+					>
+						<span>{item.title}</span>
+						<ArrowUpRight className='arrow-icon-txt' />
+					</a>
+				) : (
+					item.title
+				)}
 			</h3>
 
-			{/* Краткая суть влияния */}
+			{/* Краткая суть влияния (из article.summary) */}
 			<p className='text-sm text-[#222224]/90 leading-relaxed'>
 				{item.summary}
 			</p>
-			{item.roleView && item.roleView.forYou.length > 0 && (
-				<p className='mt-2 text-sm leading-relaxed text-[#222224]'>
-					<span className='font-semibold'>
-						Для вас ({item.roleView.title.toLowerCase()}):
-					</span>{' '}
-					{item.roleView.forYou[0].text}
+			{Boolean(item.roleView?.forYou.length) && (
+				<p className='text-sm text-[#222224]/90 leading-relaxed'>
+					<strong>Для вас ({item.roleView?.title})</strong> {item.roleView?.forYou.map(claim => claim.text).join(' ')}
 				</p>
 			)}
 
-			{/* Если есть детальная аналитика — рендерим раскрывающийся блок, иначе строку "Затрагивает: ..." */}
-			{hasDetails && item.details ? (
+			{/* Раскрывающийся блок с детальной аналитикой из объекта card */}
+			{hasDetails && details && (
 				<>
 					<AnimatePresence initial={false}>
 						{isExpanded && (
@@ -81,134 +90,111 @@ export const HighlightCard = ({ item }: HighlightCardProps) => {
 								className='overflow-hidden'
 							>
 								<div className='pt-4 mt-4 border-t border-neutral-200/80 flex flex-col gap-3'>
-									{/* 0. Для роли читателя: что меняется в его зоне и что делать ему */}
-									{item.roleView && (
-										<div className='detail-box border-[#222224]/15'>
+									{/* 1. Что случилось (text + quote) */}
+									{details.whatHappened?.length > 0 && (
+										<div className='detail-box'>
 											<h4 className='font-semibold text-base mb-1.5'>
-												для вас — {item.roleView.title.toLowerCase()}
+												что случилось
 											</h4>
-											<ClaimList claims={item.roleView.forYou} />
-											{item.roleView.actions.length > 0 && (
-												<ul className='list-disc pl-5 mt-2 space-y-1 text-sm leading-relaxed'>
-													{item.roleView.actions.map((a, i) => (
-														<li key={i}>{a.text}</li>
-													))}
-												</ul>
-											)}
+											<div className='space-y-2.5 text-sm leading-relaxed'>
+												{details.whatHappened.map((entry, idx) => (
+													<div key={idx} className='space-y-1'>
+														<p>{entry.text}</p>
+														{entry.quote && (
+															<blockquote className='pl-3 border-l-2 border-neutral-300 text-xs text-neutral-500 italic'>
+																«{entry.quote}»
+															</blockquote>
+														)}
+													</div>
+												))}
+											</div>
 										</div>
 									)}
 
-									{/* 1. Что случилось */}
-									<div className='detail-box'>
-										<h4 className='font-semibold text-base mb-1'>
-											что случилось
-										</h4>
-										<p className='text-sm leading-relaxed'>
-											{item.details.whatHappenedFull}
-										</p>
-									</div>
-
-									{/* 2. Почему важно */}
-									<div className='detail-box'>
-										<h4 className='font-semibold text-base mb-1'>
-											почему важно
-										</h4>
-										{item.card ? (
-											<ClaimList claims={item.card.why_important} />
-										) : (
-											<p className='text-sm leading-relaxed'>
-												{item.details.whyImportant}
-											</p>
-										)}
-									</div>
-
-									{/* 3. Последствия */}
-									<div className='detail-box'>
-										<h4 className='font-semibold text-base mb-1'>
-											последствия
-										</h4>
-										{item.card ? (
-											<ClaimList claims={item.card.consequences} />
-										) : (
-											<p className='text-sm leading-relaxed'>
-												{item.details.consequences}
-											</p>
-										)}
-									</div>
-
-									{/* 4. Что сделать */}
-									<div className='detail-box'>
-										<h4 className='font-semibold text-base mb-1.5'>
-											что сделать
-										</h4>
-										<ul className='list-disc pl-5 space-y-1 text-sm leading-relaxed'>
-											{item.details.recommendedActions.map((action, idx) => (
-												<li key={idx}>{action}</li>
-											))}
-										</ul>
-									</div>
-
-									{/* 5. Позиция Альфа-Банка (красный акцентный блок) */}
-									<div className='detail-box-alfa'>
-										<h4 className='font-semibold text-base mb-1'>
-											позиция альфа-банка
-										</h4>
-										<p className='text-sm leading-relaxed'>
-											{item.details.bankAssessment.opinion}
-										</p>
-										{item.details.bankAssessment.referenceDocument && (
-											<p className='mt-1 text-xs text-neutral-500'>
-												{item.details.bankAssessment.referenceDocument}
-											</p>
-										)}
-									</div>
-
-									{/* 6. Гипотезы, не подтверждённые источником */}
-									{hypotheses.length > 0 && (
+									{/* 2. Почему важно (массив text) */}
+									{details.whyImportant?.length > 0 && (
 										<div className='detail-box'>
 											<h4 className='font-semibold text-base mb-1.5'>
-												гипотезы, не подтверждённые источником
+												{badge?.label === 'высокий риск' ||
+												badge?.label === 'возможность'
+													? 'почему важно'
+													: 'почему не учтено'}
+											</h4>
+											<div className='space-y-1.5 text-sm leading-relaxed'>
+											<ClaimList claims={item.impactClaims.whyImportant} />
+											</div>
+										</div>
+									)}
+
+									{/* 3. Последствия (массив text) */}
+									{details.consequences?.length > 0 && (
+										<div className='detail-box'>
+											<h4 className='font-semibold text-base mb-1.5'>
+												последствия
+											</h4>
+											<div className='space-y-1.5 text-sm leading-relaxed'>
+											<ClaimList claims={item.impactClaims.consequences} />
+											</div>
+										</div>
+									)}
+
+									{/* 4. Что сделать (actions — массив text) */}
+									{(details.actions.length > 0 || Boolean(item.roleView?.actions.length)) && (
+										<div className='detail-box'>
+											<h4 className='font-semibold text-base mb-1.5'>
+												что сделать
 											</h4>
 											<ul className='list-disc pl-5 space-y-1 text-sm leading-relaxed'>
-												{hypotheses.map((hyp, idx) => (
-													<li key={idx}>{hyp}</li>
+												{(item.roleView?.actions.length ? item.roleView.actions.map(claim => claim.text) : details.actions).map((action, idx) => (
+													<li key={idx}>{action}</li>
 												))}
 											</ul>
 										</div>
 									)}
 
-									{/* 7. Источники с цитатами и учтённые данные компании */}
-									<CardEvidence
-										companyFeatures={
-											item.details.reasoningBasis.companyFeatures
-										}
-										citations={item.details.citations ?? []}
-									/>
+									{/* 5. Позиция Альфа-Банка (bank_view: text + quote) */}
+									{details.bankView?.length > 0 && (
+										<div className='detail-box-alfa'>
+											<h4 className='font-semibold text-base mb-1.5'>
+												позиция альфа-банка
+											</h4>
+											<div className='space-y-2.5 text-sm leading-relaxed'>
+												{details.bankView.map((entry, idx) => (
+													<div key={idx} className='space-y-1'>
+														<p>{entry.text}</p>
+														{entry.quote && (
+															<blockquote className='pl-3 border-l-2 border-[#EF3124]/40 text-xs text-[#222224]/70 italic'>
+																«{entry.quote}»
+															</blockquote>
+														)}
+													</div>
+												))}
+											</div>
+										</div>
+									)}
 
+									{/* 6. Гипотезы, не подтверждённые источником (hypotheses — массив text) */}
+									{details.hypotheses?.length > 0 && (
+										<div className='detail-box'>
+											<h4 className='font-semibold text-base mb-1.5'>
+												гипотезы, не подтверждённые источником
+											</h4>
+											<ul className='list-disc pl-5 space-y-1 text-sm leading-relaxed'>
+												{details.hypotheses.map((hyp, idx) => (
+													<li key={idx}>{hyp}</li>
+												))}
+											</ul>
+										</div>
+									)}
+									<CardEvidence companyFeatures={item.companyFeatures} citations={item.citations} />
 									<div className='flex flex-wrap items-center justify-between gap-2'>
 										<CardFeedback cardId={item.id} />
-										<button
-											type='button'
-											onClick={() =>
-												navigate(
-													`/ai?${new URLSearchParams({
-														newsId: item.relatedFeedItemId,
-														title: item.whatHappened,
-														...(item.revision ? { cardId: item.id, revision: String(item.revision) } : {}),
-														...(item.contextVersion ? { contextVersion: item.contextVersion } : {}),
-													})}`,
-												)
-											}
-											className='text-xs text-[#900013] hover:underline cursor-pointer'
-										>
-											обсудить с ии ↗
-										</button>
+										<Link className='text-xs text-[#900013] hover:underline' to={`/ai?${new URLSearchParams({
+											contextFeedItemId: item.newsId, title: item.title, cardId: item.id,
+											revision: String(item.revision), contextVersion: item.contextVersion,
+										})}`}>обсудить с ии ↗</Link>
 									</div>
-									{item.disclaimer && (
-										<p className='text-[11px] text-neutral-400'>
-											{item.disclaimer}
-										</p>
-									)}
+									{item.disclaimer && <p className='text-xs text-neutral-400'>{item.disclaimer}</p>}
 								</div>
 							</motion.div>
 						)}
@@ -230,11 +216,7 @@ export const HighlightCard = ({ item }: HighlightCardProps) => {
 						</motion.span>
 					</button>
 				</>
-			) : (
-				<div className='mt-3 text-sm text-neutral-400'>
-					Затрагивает: {item.affectedAreas.join(', ')}
-				</div>
 			)}
-		</div>
+		</motion.div>
 	)
 }

@@ -1,287 +1,478 @@
-import { ACCOUNT_API, apiClient } from './apiClient'
-import { prepareUpdatedCompany, requestAiPreparation } from './preparationService'
-import { loadSession, saveSession } from './session'
+import { apiClient } from './apiClient'
+import { ensureCompanyAnalysis } from './preparationService'
 import type {
-	BusinessProfile,
+	AuthLoginResponse,
+	UserMeResponse,
+	BackendCompanyDetailResponse,
 	ProfileCompanyResponse,
-	UserRole,
+	UserProfile,
+	AvailableCompanyItem,
+	CompanyMetrics,
+	CompanyFormData,
+	BusinessProfile,
 } from '@/types/profile'
+import {
+	SALES_CHANNEL_TO_LABEL,
+	LABEL_TO_SALES_CHANNEL,
+	SEASONALITY_TO_LABEL,
+	LABEL_TO_SEASONALITY,
+	TAX_REGIME_TO_LABEL,
+	LABEL_TO_TAX_REGIME,
+	VULNERABILITY_TO_LABEL,
+	LABEL_TO_VULNERABILITY,
+	CEO_GOAL_TO_LABEL,
+	LABEL_TO_CEO_GOAL,
+	orDash,
+} from '@/constants/companyEnums'
 
-export type { BusinessProfile }
+const ACTIVE_COMPANY_KEY = 'active_company_id'
+const ACTIVE_COMPANY_IS_INN_KEY = 'active_company_is_inn'
 
-export const MOCK_PROFILE_DATA: ProfileCompanyResponse = {
-	user: {
-		id: 'SYNTH_F_001928',
-		fullName: 'Миллер Сергей Борисович',
-		phone: '+79630771567',
-		birthDate: '19.01.2005',
-		role: 'CFO',
-		roleTitle: 'Финансовый директор',
-		city: 'г. Москва',
-	},
-	activeCompany: {
-		id: 'SYNTH_U_100234',
-		name: 'ООО «Уралснаб»',
-		inn: '7736050003',
-		registrationDate: 'рег. 2 августа 2002 (24 г.)',
-		city: 'Нижний Новгород',
-		region: 'Нижегородская обл.',
-		orgType: 'ООО',
-		ownershipType: 'Частная собственность',
-		companyGroup: 'группа компаний “ММЦ”', // Поставь null, чтобы проверить скрытие плашки
-	},
-	availableCompanies: [
-		{
-			id: 'SYNTH_U_100234',
-			name: 'ООО «Уралснаб»',
-			inn: '7736050003',
-		},
-		{
-			id: 'SYNTH_U_889211',
-			name: 'ООО “Урал-Логистик Групп”',
-			inn: '7456012890',
-		},
-		{
-			id: 'SYNTH_U_445120',
-			name: 'АО “Магнитогорский Снаб”',
-			inn: '7456099123',
-		},
-	],
-	metrics: {
-		okvedNames: [
-			'оптовая торговля',
-			'оптовая торговля топливом',
-			'оптовая торговля топливом и сырьем',
-		],
-		businessModel: 'B2B',
-		businessModelDescription: 'бизнес - потребителю',
-		headcount: '<100 ч',
-		headcountCategory: 'средний',
-		geography: 'региональный',
-		ftsCountryName: 'Китай',
-		geographyDescription: 'охват одного города/региона',
-		seasonality: 'спрос круглый год',
-		salesChannel: 'тендеры/госзакупки',
-
-		revenue: 120000000,
-		netProfit: -120000000,
-		operatingExpenses: 36000000,
-		costOfSales: 72000000,
-		netProfitMargin: 50,
-		ltv: 72000000,
-		operatingCashFlow: 36000000,
-		currentLiquidityRatio: 1.6,
-		payrollShare: 40,
-		cac: 10000,
-		goal: 'удержание позиций и оптимизация расходов',
-	},
-	vulnerabilities: [
-		'1–2 крупных клиента дают >50% выручки',
-		'высокая доля кредитов/лизинга',
-	],
-}
-
-const USE_MOCKS = import.meta.env.VITE_USE_MOCKS === '1'
-
-// Карточка компании из Account-Service: GET /api/account-service/companies/{id}.
-// Поля — как в его README (CompanyForUser); здесь только то, что нужно экрану.
-interface AccountCompany {
-	id: string
-	external_id: string
-	name: string
-	role: string
-	profile: {
-		org_type: string | null
-		okfs_name: string | null
-		company_age_years_gradation: string | null
-		mainokved_name: string | null
-		amount_workers_fns_gradation: string | null
-		amount_workers_spark_gradation: string | null
-		fts_country_name: string | null
-		revenue_company: string | null
-		group_id: string | null
-		city: string | null
-		region: string | null
-		global_sector: string | null
-	}
-	business_profile: BusinessProfile
-}
-
-// Должность из Account-Service → код роли экрана (front-api.md).
-const ROLE_CODES: Record<string, UserRole> = {
-	'собственник бизнеса': 'OWNER',
-	'генеральный директор': 'CEO',
-	'финансовый директор': 'CFO',
-	'главный бухгалтер': 'CHIEF_ACCOUNTANT',
-	'руководитель казначейства': 'TREASURER',
-	'другие руководители': 'TOP_MANAGER',
-}
-
-// Расшифровки кодов бизнес-профиля — из README Account-Service (BusinessProfile).
-const SALES_MODEL: Record<string, string> = {
-	B2B: 'бизнесу',
-	B2C: 'физическим лицам',
-	B2G: 'государственным заказчикам',
-}
-const SALES_CHANNEL: Record<string, string> = { marketplace: 'маркетплейс' }
-const SEASONALITY: Record<string, string> = {
-	Steady_Year: 'спрос круглый год',
-	'Summer/Spring_Peak': 'пик весной и летом',
-	'Winter/Autumn_Peak': 'пик осенью и зимой',
-}
-const GOALS: Record<string, string> = {
-	Aggressive_Growth_Scaling: 'активный рост и масштабирование',
-	Maintaining_Market_Position_Cost_Optimization:
-		'удержание позиций и оптимизация затрат',
-	Achieving_Profitability_Resolving_Cash_Flow_Issues:
-		'выход на прибыльность и решение проблем с денежным потоком',
-}
-const VULNERABILITIES: Record<string, string> = {
-	Import_Exchange_Rate: 'зависимость от импорта и курса валют',
-	High_Reliance_Loans_Leasing: 'высокая зависимость от кредитов и лизинга',
-}
-const TAX_REGIMES: Record<string, string> = {
-	OSNO: 'общая система (ОСНО)',
-	USN: 'упрощённая (УСН)',
-	ESXH: 'сельхозналог (ЕСХН)',
-	PSN: 'патентная (ПСН)',
-	NPD: 'налог на профессиональный доход',
-	AUSN: 'автоматизированная УСН',
-}
-
-// Поля формы бизнес-профиля: допустимые значения — ровно enum Account-Service
-export const BUSINESS_PROFILE_FIELDS: {
-	key: keyof BusinessProfile
-	title: string
-	options: Record<string, string>
-}[] = [
-	{ key: 'sales_model', title: 'Кому продаёт компания', options: SALES_MODEL },
-	{
-		key: 'primary_sales_channel',
-		title: 'Основной канал продаж',
-		options: SALES_CHANNEL,
-	},
-	{ key: 'tax_regime', title: 'Налоговый режим', options: TAX_REGIMES },
-	{ key: 'seasonality', title: 'Сезонность спроса', options: SEASONALITY },
-	{ key: 'ceo_goal', title: 'Цель компании на год', options: GOALS },
-	{
-		key: 'key_vulnerability',
-		title: 'Главная уязвимость',
-		options: VULNERABILITIES,
-	},
+export const BUSINESS_PROFILE_FIELDS: { key: keyof BusinessProfile; title: string; options: Record<string, string> }[] = [
+	{ key: 'sales_model', title: 'Кому продаёт компания', options: { B2B: 'Компании', B2C: 'Люди', B2G: 'Государство' } },
+	{ key: 'primary_sales_channel', title: 'Основной канал продаж', options: SALES_CHANNEL_TO_LABEL },
+	{ key: 'tax_regime', title: 'Налоговый режим', options: TAX_REGIME_TO_LABEL },
+	{ key: 'seasonality', title: 'Сезонность спроса', options: SEASONALITY_TO_LABEL },
+	{ key: 'ceo_goal', title: 'Цель компании на год', options: CEO_GOAL_TO_LABEL },
+	{ key: 'key_vulnerability', title: 'Главная уязвимость', options: VULNERABILITY_TO_LABEL },
 ]
 
-const ORG_TYPES: Record<string, string> = {
-	КОММ_ОРГ: 'коммерческая организация',
+export const getSavedActiveCompanyId = (): string | null =>
+	localStorage.getItem(ACTIVE_COMPANY_KEY)
+
+export const isSavedCompanyAddedByInn = (): boolean =>
+	localStorage.getItem(ACTIVE_COMPANY_IS_INN_KEY) === 'true'
+
+export const saveActiveCompanyState = (
+	companyId: string,
+	hasInn: boolean,
+): void => {
+	localStorage.setItem(ACTIVE_COMPANY_KEY, companyId)
+	localStorage.setItem(ACTIVE_COMPANY_IS_INN_KEY, String(hasInn))
 }
 
-const NO_DATA = 'нет данных'
+const toNullableNumber = (val?: string | number | null): number | null => {
+	if (val === undefined || val === null || val === '') return null
+	const n = typeof val === 'number' ? val : Number(val)
+	return isNaN(n) ? null : n
+}
 
-const decode = (
-	codes: Record<string, string>,
-	v: string | null,
-	fallback: string,
-) => (v && codes[v]) || v || fallback
+export const loginUser = async (
+	phone_number: string,
+	password: string,
+): Promise<AuthLoginResponse> => {
+	const { data } = await apiClient.post<AuthLoginResponse>('/auth/login', {
+		phone_number,
+		password,
+	})
+	localStorage.setItem('access_token', data.access_token)
+	localStorage.removeItem(ACTIVE_COMPANY_KEY)
+	localStorage.removeItem(ACTIVE_COMPANY_IS_INN_KEY)
+	localStorage.removeItem('user_id')
+	localStorage.removeItem('user_role')
+	localStorage.removeItem('refresh_token')
+	if (data.refresh_token) {
+		localStorage.setItem('refresh_token', data.refresh_token)
+	}
+	return data
+}
 
-// GET /api/profile/company/{companyId} из front-api.md собирается на фронтенде
-// из двух ответов Account-Service: /users/me (сохранён в сессии при входе)
-// и /companies/{id}. companyId — UUID компании в Account-Service.
-export const fetchCompanyProfile = async (
-	companyId: string,
-): Promise<ProfileCompanyResponse> => {
-	if (USE_MOCKS) return MOCK_PROFILE_DATA
-	const session = loadSession()
-	if (!session) throw new Error('Нет сессии')
-	const { data: c } = await apiClient.get<AccountCompany>(
-		`${ACCOUNT_API}/companies/${companyId}`,
-	)
-	const p = c.profile
-	const b = c.business_profile
+export const logoutUser = (): void => {
+	localStorage.removeItem('access_token')
+	localStorage.removeItem('refresh_token')
+	localStorage.removeItem(ACTIVE_COMPANY_KEY)
+	localStorage.removeItem(ACTIVE_COMPANY_IS_INN_KEY)
+	localStorage.removeItem('user_id')
+	localStorage.removeItem('user_role')
+}
+export const fetchCurrentUser = async (): Promise<UserProfile> => {
+	const { data } = await apiClient.get<UserMeResponse>('/users/me')
+	const fullName = [data.first_name, data.last_name]
+		.filter(Boolean)
+		.join(' ')
+		.trim()
+
+	// Сохраняем для быстрых запросов аналитики и регенерации
+	if (data.id) localStorage.setItem('user_id', data.id)
+	if (data.role) localStorage.setItem('user_role', data.role)
+
 	return {
-		user: {
-			id: session.user.externalId,
-			fullName: session.user.fullName,
-			phone: session.user.phone,
-			role: ROLE_CODES[c.role] ?? 'TOP_MANAGER',
-			roleTitle: c.role,
-			city: session.user.city,
-		},
-		activeCompany: {
-			id: c.id,
-			name: c.name,
-			// ИНН в обезличенных данных нет: показываем идентификатор из датасета
-			inn: c.external_id,
-			registrationDate: p.company_age_years_gradation
-				? `возраст ${p.company_age_years_gradation} лет`
-				: NO_DATA,
-			city: p.city ?? NO_DATA,
-			region: p.region ?? NO_DATA,
-			orgType: decode(ORG_TYPES, p.org_type, NO_DATA),
-			ownershipType: p.okfs_name?.toLowerCase() ?? NO_DATA,
-			companyGroup: p.group_id ? 'входит в группу компаний' : null,
-		},
-		availableCompanies: session.companies.map(x => ({
-			id: x.id,
-			name: x.name,
-			inn: x.externalId,
-		})),
-		metrics: {
-			okvedNames: [p.mainokved_name, p.global_sector].filter((x): x is string =>
-				Boolean(x),
-			),
-			businessModel: b.sales_model ?? '—',
-			businessModelDescription: decode(
-				SALES_MODEL,
-				b.sales_model,
-				'не указана',
-			),
-			headcount:
-				p.amount_workers_fns_gradation ??
-				p.amount_workers_spark_gradation ??
-				'—',
-			headcountCategory: 'сотрудников',
-			geography: p.region ?? '—',
-			ftsCountryName: p.fts_country_name,
-			geographyDescription: p.city ?? '',
-			seasonality: decode(SEASONALITY, b.seasonality, 'не указана'),
-			salesChannel: decode(SALES_CHANNEL, b.primary_sales_channel, 'не указан'),
-			revenue: p.revenue_company === null ? null : Number(p.revenue_company),
-			// Этих показателей в данных организаторов нет
-			netProfit: null,
-			operatingExpenses: null,
-			costOfSales: null,
-			netProfitMargin: null,
-			ltv: null,
-			operatingCashFlow: null,
-			currentLiquidityRatio: null,
-			payrollShare: null,
-			cac: null,
-			goal: decode(GOALS, b.ceo_goal, 'не указана'),
-		},
-		businessProfile: b,
-		vulnerabilities: b.key_vulnerability
-			? [decode(VULNERABILITIES, b.key_vulnerability, '')]
-			: [],
+		id: data.id,
+		name: orDash(fullName),
+		phone: orDash(data.phone_number),
+		role: orDash(data.role),
+		city: orDash(data.locations?.[0]?.city),
 	}
 }
 
-// Смена активной компании: запоминается в сессии браузера (отдельной ручки
-// в Account-Service нет — компания передаётся в каждом запросе), и ML получает
-// заявку на подготовку карточек под эту компанию.
-// Сохранить бизнес-профиль: PATCH /companies/{id}. Account сам рассылает
-// CompanyUpdated; заявка на подготовку нужна, чтобы ML пересобрал карточки
-// под новые данные (смысловой ключ подготовки включает контекст компании).
-export const updateBusinessProfile = async (
-	companyId: string,
-	value: BusinessProfile,
-) => {
-	await apiClient.patch(`${ACCOUNT_API}/companies/${companyId}`, value)
-	void prepareUpdatedCompany(companyId).catch(() => undefined)
+export const fetchUserCompanies = async (): Promise<AvailableCompanyItem[]> => {
+	type CompanyItem = Pick<BackendCompanyDetailResponse, 'id' | 'name' | 'inn' | 'source' | 'profile_status'>
+	const list: CompanyItem[] = []
+	for (let page = 1; ; page++) {
+		const { data } = await apiClient.get<CompanyItem[] | { items: CompanyItem[]; total: number }>(
+			'/companies', { params: { page, page_size: 100 } },
+		)
+		const items = Array.isArray(data) ? data : data.items || []
+		list.push(...items)
+		if (Array.isArray(data) || items.length === 0 || list.length >= data.total || items.length < 100) break
+	}
+
+	return list.map(item => {
+		const rawInn = item.inn ? String(item.inn).trim() : null
+		const isSynthetic = !rawInn || item.source === 'fixture'
+		return {
+			id: String(item.id),
+			name: orDash(item.name),
+			inn: rawInn,
+			isSynthetic,
+			profileAvailable: item.profile_status === 'available',
+		}
+	})
 }
 
-export const switchActiveCompany = async (companyId: string) => {
-	const session = loadSession()
-	if (session) saveSession({ ...session, activeCompanyId: companyId })
-	void requestAiPreparation(companyId).catch(() => undefined)
-	return { activeCompanyId: companyId }
+export const fetchCompanyDetail = async (
+	companyId: string,
+): Promise<BackendCompanyDetailResponse> => {
+	const { data } = await apiClient.get<BackendCompanyDetailResponse>(
+		`/companies/${companyId}`,
+	)
+	return data
 }
+
+/**
+ * Сборка полного профиля с жестким запоминанием выбранной компании
+ */
+
+const formatRegistrationDate = (raw?: string | null): string => {
+	if (!raw) return '---'
+	const match = String(raw)
+		.trim()
+		.match(/^(\d{4})-(\d{2})-(\d{2})/)
+	if (match) {
+		return `${match[3]}.${match[2]}.${match[1]}`
+	}
+	return String(raw).trim() || '---'
+}
+
+
+export const fetchCompanyProfile = async (
+	targetCompanyId?: string,
+): Promise<ProfileCompanyResponse> => {
+	const [user, availableCompanies] = await Promise.all([
+		fetchCurrentUser(),
+		fetchUserCompanies(),
+	])
+
+	if (availableCompanies.length === 0) {
+		return {
+			user,
+			activeCompany: {
+				id: '',
+				name: '---',
+				inn: null,
+				isSynthetic: true,
+				aiAvailable: false,
+				registrationDate: '---',
+				city: '---',
+				region: '---',
+			},
+			availableCompanies: [],
+			metrics: createEmptyMetrics(true),
+			vulnerabilities: ['---'],
+		}
+	}
+
+	const storedId = getSavedActiveCompanyId()
+	const desiredId = targetCompanyId || storedId
+	const selectedItem =
+		availableCompanies.find(c => c.id === desiredId) ||
+		availableCompanies.find(c => c.isSynthetic && c.profileAvailable) ||
+		availableCompanies.find(c => c.isSynthetic) || availableCompanies[0]
+
+	const detail = await fetchCompanyDetail(selectedItem.id)
+
+	const rawInn = detail.inn ? String(detail.inn).trim() : selectedItem.inn
+	const isSynthetic = !rawInn || detail.source === 'fixture'
+	const aiAvailable = detail.ai_preparation_available ?? isSynthetic
+
+	// Запоминаем активную компанию в localStorage
+	saveActiveCompanyState(detail.id, !isSynthetic)
+
+	const prof = detail.profile || {}
+	const biz = detail.business_profile || {}
+	const info = detail.infoCompany || {}
+	const fin = detail.financials || {}
+	const payments = detail.payments || {}
+	const ml = detail.ml_context || {}
+
+	// 1. Собираем Сектор экономики:
+	// Берем mainokved_name (выделяется красным) + до 2 уникальных из economicSectorCompany
+	const mainOkved =
+		prof.mainokved_name?.trim() ||
+		info.primaryEconomicSectorCompany?.name?.trim() ||
+		null
+
+	const additionalSectors: string[] = []
+
+	if (Array.isArray(info.economicSectorCompany)) {
+		for (const item of info.economicSectorCompany) {
+			const sectorName = item?.name?.trim()
+			if (
+				sectorName &&
+				sectorName.toLowerCase() !== mainOkved?.toLowerCase() &&
+				!additionalSectors.some(
+					existing => existing.toLowerCase() === sectorName.toLowerCase(),
+				)
+			) {
+				additionalSectors.push(sectorName)
+			}
+			if (additionalSectors.length >= 2) break
+		}
+	}
+
+	// Для синтетических компаний (где нет economicSectorCompany) добавляем global_sector вторым тегом
+	if (
+		additionalSectors.length === 0 &&
+		prof.global_sector &&
+		prof.global_sector.trim().toLowerCase() !== mainOkved?.toLowerCase()
+	) {
+		additionalSectors.push(prof.global_sector.trim())
+	}
+
+	const okvedNames = [...(mainOkved ? [mainOkved] : []), ...additionalSectors]
+	if (okvedNames.length === 0) {
+		okvedNames.push('---')
+	}
+
+	// 2. Численность (employee_count для ИНН, иначе градация ФНС/СПАРК)
+	const rawHeadcount =
+		info.employee_count ??
+		prof.amount_workers_fns_gradation ??
+		prof.amount_workers_spark_gradation
+
+	// 3. Перевод Enum-полей business_profile
+	const salesChannelLabel = biz.primary_sales_channel
+		? SALES_CHANNEL_TO_LABEL[biz.primary_sales_channel] ||
+			biz.primary_sales_channel
+		: '---'
+
+	const seasonalityLabel = biz.seasonality
+		? SEASONALITY_TO_LABEL[biz.seasonality] || biz.seasonality
+		: '---'
+
+	const taxSystemLabel = biz.tax_regime
+		? TAX_REGIME_TO_LABEL[biz.tax_regime] || biz.tax_regime
+		: '---'
+
+	const goalLabel = biz.ceo_goal
+		? CEO_GOAL_TO_LABEL[biz.ceo_goal] || biz.ceo_goal
+		: '---'
+
+	// 4. Уязвимости
+	const rawVuln = biz.key_vulnerability
+	let vulnerabilities: string[] = []
+	if (Array.isArray(rawVuln) && rawVuln.length > 0) {
+		vulnerabilities = rawVuln.map(v => VULNERABILITY_TO_LABEL[v] || v)
+	} else if (typeof rawVuln === 'string' && rawVuln.trim()) {
+		vulnerabilities = rawVuln
+			.split(',')
+			.map(v => v.trim())
+			.filter(Boolean)
+			.map(v => VULNERABILITY_TO_LABEL[v] || v)
+	}
+	if (vulnerabilities.length === 0) {
+		vulnerabilities = ['---']
+	}
+
+	const rawTop1Share = toNullableNumber(ml.buyers?.top1_share)
+	const top1BuyerShare =
+		rawTop1Share !== null ? `${Math.round(rawTop1Share * 100)}%` : '---'
+
+	const metrics: CompanyMetrics = {
+		isSynthetic,
+		mainOkvedName: mainOkved,
+		okvedNames,
+		businessModel: orDash(biz.sales_model),
+		headcount:
+			rawHeadcount !== undefined && rawHeadcount !== null && rawHeadcount !== ''
+				? rawHeadcount
+				: '---',
+		seasonality: seasonalityLabel,
+		salesChannel: salesChannelLabel,
+		taxRegimeCode: orDash(biz.tax_regime),
+		taxSystem: taxSystemLabel,
+		goal: goalLabel,
+
+		// Базовые финансы (учитываем поля из financials Чекко)
+		revenue: toNullableNumber(
+			fin.revenue ?? prof.revenue_company ?? ml.revenue,
+		),
+		netProfit: toNullableNumber(fin.net_profit),
+		operatingExpenses: toNullableNumber(
+			fin.operating_expenses ?? fin.administrative_expenses,
+		),
+		costOfSales: toNullableNumber(fin.cost_of_sales),
+
+		// Доп. метрики для компаний с ИНН (из financials Чекко)
+		netProfitMargin: toNullableNumber(fin.net_profit_margin),
+		ltv: toNullableNumber(fin.ltv),
+		operatingCashFlow: toNullableNumber(fin.operating_cash_flow),
+		currentLiquidityRatio:
+			fin.current_ratio ?? fin.current_liquidity_ratio ?? null,
+		payrollShare: toNullableNumber(
+			fin.payroll_payment_share ?? fin.payroll_share,
+		),
+		cac: toNullableNumber(fin.cac),
+
+		// Доп. метрики для синтетических компаний
+		syntheticExtra: {
+			okfsName: orDash(prof.okfs_name),
+			ecoMarkLabel: orDash(prof.eco_mark_label),
+			groupRevenue: toNullableNumber(ml.group_revenue),
+			groupSize:
+				ml.group_size !== undefined && ml.group_size !== null
+					? `${ml.group_size} комп.`
+					: '---',
+			incomingPaymentsAmount: toNullableNumber(payments.incoming_amount),
+			incomingPaymentsCount:
+				payments.incoming_count !== undefined &&
+				payments.incoming_count !== null
+					? `${payments.incoming_count} опер.`
+					: '---',
+			outgoingPaymentsAmount: toNullableNumber(payments.outgoing_amount),
+			counterpartiesTotal:
+				detail.counterparties_total !== undefined &&
+				detail.counterparties_total !== null
+					? String(detail.counterparties_total)
+					: '---',
+			top1BuyerShare,
+			vedStatus:
+				prof.fts_flag === true
+					? 'Есть ВЭД'
+					: prof.fts_flag === false
+						? 'Без ВЭД'
+						: '---',
+		},
+	}
+
+	// Возраст компании для синтетики ИЛИ дата регистрации registered_at для ИНН
+	const ageOrRegDate = isSynthetic
+		? prof.company_age_years_gradation
+			? `${prof.company_age_years_gradation} лет`
+			: '---'
+		: formatRegistrationDate(info.registered_at ?? info.registration_date)
+
+	return {
+		user: {
+			...user,
+			role: orDash(detail.role || user.role),
+		},
+		activeCompany: {
+			id: detail.id,
+			name: orDash(detail.name),
+			inn: rawInn,
+			isSynthetic,
+			aiAvailable,
+			companyGroup: prof.group_id ? `Группа: ${prof.group_id}` : null,
+			registrationDate: ageOrRegDate,
+			city: orDash(prof.city ?? info.city),
+			region: orDash(prof.region ?? info.region),
+		},
+		availableCompanies,
+		businessProfile: {
+			sales_model: biz.sales_model ?? null,
+			primary_sales_channel: biz.primary_sales_channel ?? null,
+			tax_regime: biz.tax_regime ?? null,
+			seasonality: biz.seasonality ?? null,
+			ceo_goal: biz.ceo_goal ?? null,
+			key_vulnerability: Array.isArray(biz.key_vulnerability) ? biz.key_vulnerability[0] ?? null : biz.key_vulnerability ?? null,
+		},
+		metrics,
+		vulnerabilities,
+	}
+}
+
+export async function updateBusinessProfile(companyId: string, value: BusinessProfile, aiAvailable: boolean) {
+	await apiClient.patch(`/companies/${companyId}`, value)
+	if (aiAvailable) void ensureCompanyAnalysis(companyId, { force: true }).catch(() => undefined)
+}
+
+/**
+ * Переключение активной компании
+ */
+export const switchActiveCompany = async (companyId: string): Promise<void> => {
+	localStorage.setItem(ACTIVE_COMPANY_KEY, companyId)
+}
+
+/**
+ * Добавление новой компании по ИНН: POST /companies
+ */
+export const createCompanyByInn = async (
+	formData: CompanyFormData,
+): Promise<string> => {
+	const mappedVulnerability = formData.vulnerabilities
+		.map(v =>
+			v === 'Свой вариант'
+				? formData.customVulnerability?.trim()
+				: LABEL_TO_VULNERABILITY[v] || v,
+		)
+		.filter(Boolean)[0]
+
+	const payload = {
+		inn: formData.inn.trim(),
+		sales_model: formData.businessModel || 'B2B',
+		primary_sales_channel:
+			LABEL_TO_SALES_CHANNEL[formData.salesChannel] || 'direct_sales',
+		tax_regime: LABEL_TO_TAX_REGIME[formData.taxSystem] || 'OSNO',
+		seasonality: LABEL_TO_SEASONALITY[formData.seasonality] || 'Steady_Year',
+		key_vulnerability: mappedVulnerability || null,
+		ceo_goal:
+			formData.goal === 'Не указывать'
+				? null
+				: LABEL_TO_CEO_GOAL[formData.goal] || null,
+	}
+
+	const { data } = await apiClient.post<{ id: string }>('/companies', payload)
+	const newCompanyId = data?.id
+
+	if (newCompanyId) {
+		saveActiveCompanyState(newCompanyId, true)
+	}
+
+	return newCompanyId
+}
+
+const createEmptyMetrics = (isSynthetic: boolean): CompanyMetrics => ({
+	isSynthetic,
+	mainOkvedName: null,
+	okvedNames: ['---'],
+	businessModel: '---',
+	headcount: '---',
+	seasonality: '---',
+	salesChannel: '---',
+	taxRegimeCode: '---',
+	taxSystem: '---',
+	goal: '---',
+	revenue: null,
+	netProfit: null,
+	operatingExpenses: null,
+	costOfSales: null,
+	netProfitMargin: null,
+	ltv: null,
+	operatingCashFlow: null,
+	currentLiquidityRatio: null,
+	payrollShare: null,
+	cac: null,
+	syntheticExtra: {
+		okfsName: '---',
+		ecoMarkLabel: '---',
+		groupRevenue: null,
+		groupSize: '---',
+		incomingPaymentsAmount: null,
+		incomingPaymentsCount: '---',
+		outgoingPaymentsAmount: null,
+		counterpartiesTotal: '---',
+		top1BuyerShare: '---',
+		vedStatus: '---',
+	},
+})

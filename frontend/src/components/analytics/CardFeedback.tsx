@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { sendCardFeedback } from '@/services/newsService'
-import { mlContext } from '@/services/session'
+import { sendCardFeedback } from '@/services/analyticsService'
 import { cn } from '@/lib/utils'
+import { toast } from 'sonner'
 
 // Причины «не полезно» — те же, что принимает ML (FEEDBACK_REASONS в alfa_ml/api.py):
 // по ним считается доля полезных карточек в GET /v1/quality
@@ -15,11 +15,18 @@ const REASONS = [
 
 export const CardFeedback = ({ cardId }: { cardId: string }) => {
 	const [state, setState] = useState<'idle' | 'ask_reason' | 'sent'>('idle')
+	const [sending, setSending] = useState(false)
 
-	const send = (useful: boolean, reason?: string) => {
-		const ctx = mlContext()
-		if (ctx) void sendCardFeedback(ctx, cardId, useful, reason).catch(() => {})
-		setState('sent')
+	const send = async (useful: boolean, reason?: string) => {
+		setSending(true)
+		try {
+			await sendCardFeedback(cardId, useful, reason)
+			setState('sent')
+		} catch {
+			toast.error('Не удалось сохранить оценку карточки')
+		} finally {
+			setSending(false)
+		}
 	}
 
 	if (state === 'sent')
@@ -30,6 +37,7 @@ export const CardFeedback = ({ cardId }: { cardId: string }) => {
 			<span>карточка полезна?</span>
 			<button
 				type='button'
+				disabled={sending}
 				onClick={() => send(true)}
 				className='filter-tab filter-tab-inactive text-xs'
 			>
@@ -53,6 +61,7 @@ export const CardFeedback = ({ cardId }: { cardId: string }) => {
 						key={r}
 						type='button'
 						onClick={() => send(false, r)}
+					disabled={sending}
 						className='filter-tab filter-tab-inactive text-xs'
 					>
 						{r}

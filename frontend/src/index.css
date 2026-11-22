@@ -131,6 +131,14 @@ code {
   background: var(--code-bg);
 }
 
+dt{
+  @apply font-semibold;
+}
+
+@utility arrow-icon-txt{
+  @apply inline-block w-4 h-4 ml-1 text-neutral-700 group-hover:text-[#EF3124];
+}
+
 @utility footer-container {
   @apply flex flex-col gap-5;
 }
@@ -211,7 +219,7 @@ code {
 }
 
 @utility filter-tab-inactive {
-  @apply bg-[#EFEFEF] text-[#222224] border border-[#000000]/5 text-base hover:bg-neutral-200/80;
+  @apply bg-[#EFEFEF] text-[#222224] border border-[#000000]/5 text-base hover:bg-[#EF3124]/10;
 }
 
 /* ЛЕНТА НОВОСТЕЙ - НАЧАЛО */
@@ -265,29 +273,82 @@ code {
 /* ЛИЧНЫЙ КАБИНЕТ - НАЧАЛО */
 /* Карточки в личном кабинете */
 @utility profile-card {
-  @apply bg-white rounded-3xl px-4 py-3 border border-neutral-200/70 flex flex-col justify-between;
+  @apply bg-white rounded-3xl px-5 py-3 border border-neutral-200/70 flex flex-col justify-between;
 }
 
 /* Узкие плашки финансовых и операционных метрик */
 @utility metric-pill-card {
-  @apply bg-white rounded-2xl px-5 py-3.5 border border-neutral-200/70 flex flex-wrap items-center justify-between gap-3;
+  @apply bg-white rounded-2xl px-5 py-3.5 border border-neutral-200/70 flex flex-wrap items-center justify-between gap-3 text-lg;
+}
+
+@utility metric-value{
+  @apply font-medium text-neutral-500 lowercase;
 }
 
 /* Плашка серого тега (ОКВЭД, группа компаний) */
 @utility tag-neutral {
-  @apply px-3 py-0.5 rounded-full bg-[#F2F3F5] text-neutral-600 text-xs font-medium leading-4;
+  @apply px-3 py-0.5 lowercase rounded-full bg-[#F2F3F5] text-neutral-600 text-xs font-medium leading-4 whitespace-nowrap;
 }
 
 /* Плашка цели (зеленая) */
 @utility tag-goal {
-  @apply px-3.5 py-0.5 rounded-full bg-[#E6F8EC] text-[#222224] text-xs font-medium leading-4;
+  @apply px-3.5 py-1 rounded-full bg-[#E6F8EC] text-[#222224] text-xs font-medium leading-4 lowercase;
 }
 
 /* Плашка уязвимости (желто-бежевая) */
 @utility tag-vulnerability {
-  @apply px-3.5 py-0.5 rounded-full bg-[#FFF2D6] text-[#222224] text-xs font-medium leading-4;
+  @apply px-3.5 py-0.5 rounded-full bg-[#FFF2D6] text-[#222224] text-xs font-medium leading-4 lowercase;
 }
 /* ЛИЧНЫЙ КАБИНЕТ - КОНЕЦ */
+
+/* СТИЛИ МЕНЮ */
+@utility menu-horizontal-btn{
+  @apply rounded-full px-1 text-[#222224] bg-[#EFEFEF] hover:text-[#EF3124] hover:bg-neutral-100 transition-colors cursor-pointer;
+}
+
+@utility menu-dropdown{
+  @apply absolute whitespace-nowrap overflow-hidden rounded-2xl bg-white shadow-xl border border-neutral-200/80 text-sm;
+}
+
+/* ИИ МОДУЛЬ - НАЧАЛО */
+/* Основной белый контейнер чата */
+@utility ai-chat-container {
+  @apply bg-white rounded-3xl py-4 sm:py-6 border border-neutral-100 relative flex flex-col justify-between h-[calc(100dvh-110px)] min-h-[600px];
+}
+
+/* Плашка цитаты-источника в тексте ("Статья 1...") */
+@utility citation-pill {
+  @apply inline-flex items-center px-2.5 py-0.5 mx-1 rounded-full bg-[#F2F3F5] text-[#222224] text-xs font-medium leading-4 hover:bg-neutral-200/80 transition-colors cursor-pointer no-underline align-baseline;
+}
+
+/* Баббл сообщения пользователя */
+@utility user-message-bubble {
+  @apply ml-auto w-fit self-end max-w-[85%] sm:max-w-[70%] px-5 py-3 rounded-full bg-[#F2F3F5] text-[#222224] text-[15px] leading-snug;
+}
+
+/* Инпут чата "Спросите Око" */
+@utility ai-input-wrapper {
+  @apply w-full max-w-2xl mx-auto flex items-center justify-between gap-2 pl-5 pr-2.5 py-2 rounded-full border border-neutral-400/80 bg-white focus-within:border-[#222224] transition-colors;
+}
+
+@utility chat-scroll{
+  @apply flex-1 overscroll-contain overflow-y-auto py-4 pr-2 scroll-smooth scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-transparent space-y-6;
+  /* 1-й слой: затухание сверху и снизу. 2-й слой: сплошная защита для скроллбара справа */
+  mask-image:
+    linear-gradient(to bottom, transparent 0%, black 24px, black calc(100% - 24px), transparent 100%),
+    linear-gradient(to left, black 12px, transparent 12px);
+  mask-composite: add;
+
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent 0%, black 24px, black calc(100% - 24px), transparent 100%),
+    linear-gradient(to left, black 12px, transparent 12px);
+  -webkit-mask-composite: source-over;
+}
+
+@utility chat-header{
+  @apply flex items-center justify-between pb-4 shrink-0 bg-gradient-to-b from-white to-transparent;
+}
+/* ИИ МОДУЛЬ - КОНЕЦ */
 
 @layer components {
   /* Базовый контейнер с адаптивом строки/колонки */
@@ -333,6 +394,40 @@ input:-webkit-autofill:focus {
   box-shadow: 0 0 0 1000px #f8fafc inset !important;
 }
 
+
+/* ФОРМА ДОБАВЛЕНИЯ/РЕДАКТИРОВАНИЯ КОМПАНИИ - НАЧАЛО */
+/* Белая карточка анкеты по центру */
+@utility company-form-card {
+  @apply bg-white rounded-3xl p-4 sm:p-6 border border-neutral-100 max-w-2xl mx-auto flex flex-col gap-6;
+}
+
+/* Серые поля ввода и селекты как на макете */
+@utility alfa-gray-input {
+  @apply w-full px-4 py-3 rounded-2xl bg-[#F2F3F5] text-[15px] text-[#222224] placeholder:text-neutral-400 outline-none border border-transparent focus:border-neutral-300 focus:bg-white transition-all;
+}
+
+/* Красная кнопка во всю ширину */
+@utility btn-alfa-full-red {
+  @apply w-full py-3 px-4 rounded-2xl bg-[#EF3124] text-white text-[15px] font-medium flex items-center justify-center gap-2 hover:bg-[#D92B1E] transition-colors cursor-pointer disabled:bg-neutral-200 disabled:text-neutral-400 disabled:cursor-not-allowed;
+}
+
+/* Белая кнопка с черной обводкой во всю ширину */
+@utility btn-alfa-full-outline {
+  @apply w-full py-3 px-4 rounded-2xl bg-white border border-[#222224] text-[#222224] text-[15px] font-medium flex items-center justify-center gap-2 hover:bg-neutral-50 transition-colors cursor-pointer;
+}
+
+/* Настройка чекбоксов Alfa UI Kit под макет */
+.company-form-card [class*="radio__circle"],
+.company-form-card [class*="checkbox__box"] {
+  border-color: #EF3124 !important;
+}
+
+.company-form-card [class*="checked"] [class*="radio__circle"],
+.company-form-card [class*="checked"] [class*="checkbox__box"] {
+  background-color: #EF3124 !important;
+  border-color: #EF3124 !important;
+}
+/* ФОРМА ДОБАВЛЕНИЯ/РЕДАКТИРОВАНИЯ КОМПАНИИ - КОНЕЦ */
 :root {
   --text: #222224;
   --text-h: #222224;

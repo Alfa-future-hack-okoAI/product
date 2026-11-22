@@ -1,13 +1,22 @@
-import type { CardCitation, HighlightItem, ImpactStatus, SameEventItem } from '@/types/news'
+import type { ImpactStatus, SameEventItem } from '@/types/news'
+import type { CardClaim, CardCitation } from '@/types/analytics'
 
-type Claim = NonNullable<HighlightItem['card']>['actions'][number]
+interface Claim extends CardClaim {
+	quote?: string | null
+}
 
-interface ImpactCard extends NonNullable<HighlightItem['card']> {
+export interface ImpactCard {
 	card_id: string
 	revision: number
 	context_version: string
 	status: ImpactStatus
+	score: number
+	level: string
 	disclaimer?: string
+	what_happened: Claim[]
+	why_important: Claim[]
+	consequences: Claim[]
+	actions: Claim[]
 	bank_view: Claim[]
 	hypotheses: Claim[]
 	sources: Record<string, {
@@ -15,59 +24,54 @@ interface ImpactCard extends NonNullable<HighlightItem['card']> {
 		title?: string
 		url?: string | null
 		doc?: string
-		text?: string
+		text: string
 		page?: number | null
 		line_start?: number | null
 		line_end?: number | null
-		lines?: [number, number] | null
-		quote?: string
 		published_at?: string | null
 	}>
-	ml_card: { generated_by?: HighlightItem['generatedBy'] }
+	ml_card: { generated_by?: 'llm' | 'rules' } | null
 }
 
 export interface ImpactFeedItem {
 	article: {
 		news_id: string
-		event_id: string
 		title: string
 		source: string
 		published_at: string | null
 		url: string | null
 		summary: string
 	}
+	card: ImpactCard | null
 	status: ImpactStatus
 	rank: number | null
-	card: ImpactCard | null
-	display?: {
+	rank_raw: number
+	analysis_id?: string | null
+	display: {
 		id?: string
 		pinned?: boolean
+		statusLabel?: string | null
 		imageUrl?: string | null
-		sourceLogo?: string
+		sourceLogo?: string | null
 		sameEvent?: SameEventItem[]
 	}
-	highlight?: HighlightItem | null
+	highlight: {
+		publishedAt?: string
+		whatHappened?: string
+		summary?: string
+		generatedBy?: 'llm' | 'rules'
+		roleView?: { title: string; forYou: Claim[]; actions: Claim[] } | null
+		details?: { citations?: CardCitation[]; reasoningBasis?: { companyFeatures?: string[] } }
+	} | null
 }
 
 export interface ImpactView {
+	company_id: string
 	items: ImpactFeedItem[]
 	calculated_at?: string | null
 	total: number
-	counts: { news: number; high_risk: number; opportunity: number; total_events?: number | null }
+	counts: { news: number; high_risk: number; opportunity: number; unaccounted: number; total_events?: number | null }
 	analysis: { processing: { finished_at: string } } | null
 	company: { name?: string; okved_name?: string } | null
 	display_company: { name?: string; description?: string; tags?: string[] } | null
 }
-
-export const cardCitations = (card: ImpactCard): CardCitation[] =>
-	Object.entries(card.sources).map(([id, item]) => ({
-		id,
-		title: item.title ?? item.doc ?? id,
-		url: item.url ?? null,
-		quote: item.quote ?? item.text ?? '',
-		page: item.page,
-		lines: item.lines ?? (item.line_start && item.line_end ? [item.line_start, item.line_end] : null),
-		publishedAt: item.published_at,
-		isBankAnalytics: item.kind === 'alfa',
-		kind: item.kind,
-	}))

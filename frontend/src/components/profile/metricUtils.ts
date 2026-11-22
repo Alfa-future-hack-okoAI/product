@@ -1,6 +1,3 @@
-// Анимации и форматирование метрик профиля. Отдельно от MetricPill.tsx:
-// файл с компонентом должен экспортировать только компоненты, иначе
-// перестаёт работать горячая перезагрузка (правило react-refresh).
 import type { Variants } from 'framer-motion'
 
 export const metricContainerVariants: Variants = {
@@ -20,9 +17,13 @@ export const metricItemVariants: Variants = {
 	},
 }
 
-export const formatCurrency = (val: number | null) =>
-	val === null ? 'нет данных' : `${val.toLocaleString('ru-RU')} ₽`
-
-// Проценты и коэффициенты: null — показателя нет в данных
-export const formatValue = (val: number | null, suffix = '') =>
-	val === null ? 'нет данных' : `${val}${suffix}`
+export const formatCurrency = (val?: number | string | null): string => {
+	if (val === undefined || val === null || val === '' || val === '---') {
+		return '---'
+	}
+	const num = typeof val === 'string' ? parseFloat(val) : val
+	if (isNaN(num)) {
+		return '---'
+	}
+	return `${num.toLocaleString('ru-RU')} ₽`
+}

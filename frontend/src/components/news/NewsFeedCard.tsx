@@ -2,15 +2,16 @@ import { useState, useRef, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import { MoreHorizontal, ArrowUpRight } from 'feather-icons-react'
 import type { NewsFeedItem, ImpactStatus } from '@/types/news'
-import type { FeedAction } from '@/services/newsService'
 import { cn } from '@/lib/utils'
 import okoLogoCard from '@/assets/oko-card.png'
+import type { FeedAction } from '@/services/newsService'
 
 const STATUS_BADGE_MAP: Record<
 	ImpactStatus,
 	{ label: string; className: string }
 > = {
 	high_risk: { label: 'высокий риск', className: 'badge-risk' },
+	risk: { label: 'риск', className: 'badge-risk' },
 	opportunity: { label: 'возможность', className: 'badge-opportunity' },
 	unaccounted: { label: 'не учтена', className: 'badge-unaccounted-amber' },
 	not_analyzed: {
@@ -26,30 +27,51 @@ const getRankCircleClass = (rank: number) => {
 }
 
 const getSourceBadgeColor = (source: string) => {
-	const s = source.toUpperCase()
-	if (s.includes('INTERFAX')) return 'bg-[#0099CC] text-white'
-	if (s.includes('TASS')) return 'bg-[#1D2B64] text-white'
+	const s = (source || '').toUpperCase()
+	if (s.includes('INTERFAX') || s.includes('ИНТЕРФАКС')) {
+		return 'bg-[#0099CC] text-white'
+	}
+	if (s.includes('CBR') || s.includes('ЦБ') || s.includes('БАНК РОССИИ')) {
+		return 'bg-[#1E3A8A] text-white'
+	}
+	if (s.includes('TASS') || s.includes('ТАСС')) {
+		return 'bg-[#1D2B64] text-white'
+	}
 	return 'bg-neutral-200 text-neutral-700'
+}
+
+const getSourceInitial = (source: string) => {
+	const s = (source || '').toUpperCase()
+	if (s.includes('CBR') || s.includes('ЦБ') || s.includes('БАНК РОССИИ')) {
+		return 'ЦБ'
+	}
+	if (s.includes('INTERFAX') || s.includes('ИНТЕРФАКС')) {
+		return 'I'
+	}
+	return s.charAt(0) || 'N'
 }
 
 interface NewsFeedCardProps {
 	item: NewsFeedItem
 	index: number
+	actionsDisabled: boolean
+	onAction: (action: FeedAction) => void
 	onDiscussWithAi: (item: NewsFeedItem) => void
-	onAction: (action: FeedAction) => void // меню «•••»: скрыть / отметить как важное
 }
 
 export const NewsFeedCard = ({
 	item,
 	index,
-	onDiscussWithAi,
+	actionsDisabled,
 	onAction,
+	onDiscussWithAi,
 }: NewsFeedCardProps) => {
 	const [menuOpen, setMenuOpen] = useState(false)
-	const [showSameEvent, setShowSameEvent] = useState(false)
-	const sameEvent = item.sameEvent ?? []
+	const [relatedOpen, setRelatedOpen] = useState(false)
 	const menuRef = useRef<HTMLDivElement>(null)
-	const badge = STATUS_BADGE_MAP[item.status]
+
+	// Безопасный фоллбэк, если с бэка прилетит нестандартный статус
+	const badge = STATUS_BADGE_MAP[item.status] ?? STATUS_BADGE_MAP.not_analyzed
 
 	useEffect(() => {
 		const handleClickOutside = (e: MouseEvent) => {
@@ -64,11 +86,10 @@ export const NewsFeedCard = ({
 	return (
 		<motion.article
 			initial={{ opacity: 0, y: 18 }}
-			whileInView={{ opacity: 1, y: 0 }}
-			viewport={{ once: true, amount: 0.15 }}
+			animate={{ opacity: 1, y: 0 }}
 			transition={{
 				duration: 0.35,
-				delay: index * 0.06, // стаггер при появлении
+				delay: (index % 10) * 0.06, // стаггер внутри текущей порции по 10 штук
 				ease: [0.22, 1, 0.36, 1],
 			}}
 			className='news-feed-card'
@@ -106,7 +127,7 @@ export const NewsFeedCard = ({
 				>
 					<h3 className='text-[16px] font-semibold'>
 						{item.title}
-						<ArrowUpRight className='inline-block w-4 h-4 ml-1 mb-2 translate-y-[2px] text-neutral-700 group-hover:text-[#EF3124]' />
+						<ArrowUpRight className='arrow-icon-txt mb-2' />
 					</h3>
 				</a>
 
@@ -123,11 +144,11 @@ export const NewsFeedCard = ({
 						) : (
 							<span
 								className={cn(
-									'w-4 h-4 rounded-full inline-flex items-center justify-center text-[9px] font-bold',
+									'w-4 h-4 rounded-full inline-flex items-center justify-center text-[8px] font-bold',
 									getSourceBadgeColor(item.source),
 								)}
 							>
-								{item.source.charAt(0)}
+								{getSourceInitial(item.source)}
 							</span>
 						)}
 						<span className='tracking-tight text-[12px] uppercase -mb-0.5'>
@@ -138,7 +159,7 @@ export const NewsFeedCard = ({
 					<span className='text-neutral-300'>•</span>
 
 					{/* Дата и время */}
-					<span className='text-[#797979] text-[12px] font-semibold -mb-0.5'>
+					<span className='text-[#797979] text-[12px] font-semibold -mb-0.5 tabular-nums'>
 						{item.publishedAt}
 					</span>
 
@@ -148,19 +169,10 @@ export const NewsFeedCard = ({
 					<span
 						className={cn('badge-base text-[12px] py-0 px-2', badge.className)}
 					>
-						{badge.label}
+						{item.statusLabel || badge.label}
 					</span>
 
-					{item.pinned && (
-						<>
-							<span className='text-neutral-300'>•</span>
-							<span className='badge-base text-[12px] py-0 px-2 bg-[#FFF4E5] text-[#B45309] border border-[#D97706]/30'>
-								важное
-							</span>
-						</>
-					)}
-
-					{/* Кружок ранга (если новость проанализирована) */}
+					{/* Кружок ранга (от 1 до 10) */}
 					{typeof item.rank === 'number' && (
 						<>
 							<span className='text-neutral-300'>•</span>
@@ -172,44 +184,18 @@ export const NewsFeedCard = ({
 							</span>
 						</>
 					)}
+					{item.pinned && <span className='badge-base badge-unaccounted-amber'>важное</span>}
 				</div>
-
-				{/* Пересказы того же события в других СМИ: ML свернул их под эту новость */}
-				{sameEvent.length > 0 && (
-					<div className='mt-2 text-xs'>
-						<button
-							type='button'
-							onClick={() => setShowSameEvent(p => !p)}
-							className='text-neutral-500 hover:text-[#222224] cursor-pointer'
-						>
-							{showSameEvent
-								? 'скрыть'
-								: `ещё ${sameEvent.length} публ. о том же событии`}
+				{Boolean(item.sameEvent?.length) && (
+					<div className='mt-2 text-xs text-neutral-500'>
+						<button type='button' className='cursor-pointer' aria-expanded={relatedOpen}
+							onClick={() => setRelatedOpen(open => !open)}>
+							ещё {item.sameEvent?.length} публ. о том же событии
 						</button>
-						{showSameEvent && (
-							<ul className='mt-1.5 space-y-1'>
-								{sameEvent.map(x => (
-									<li key={x.id} className='text-neutral-600'>
-										{x.url ? (
-											<a
-												href={x.url}
-												target='_blank'
-												rel='noopener noreferrer'
-												className='hover:text-[#EF3124]'
-											>
-												{x.title}
-											</a>
-										) : (
-											x.title
-										)}
-										<span className='text-neutral-400'>
-											{' '}
-											· {x.source} · {x.publishedAt}
-										</span>
-									</li>
-								))}
-							</ul>
-						)}
+						{relatedOpen && item.sameEvent?.map(related => (
+							<div key={related.id}>{related.url ? <a href={related.url} target='_blank'
+								rel='noopener noreferrer'>{related.title}</a> : related.title}</div>
+						))}
 					</div>
 				)}
 			</div>
@@ -220,9 +206,9 @@ export const NewsFeedCard = ({
 				<div className='relative' ref={menuRef}>
 					<button
 						type='button'
-						onClick={() => setMenuOpen(prev => !prev)}
-						title='Действия с новостью'
 						aria-label='Действия с новостью'
+						disabled={actionsDisabled}
+						onClick={() => setMenuOpen(prev => !prev)}
 						className='rounded-full px-1 text-[#222224] bg-[#EFEFEF] hover:text-[#EF3124] hover:bg-neutral-100 transition-colors cursor-pointer'
 					>
 						<MoreHorizontal className='w-6 h-6 -mt-1 -mb-1' />
@@ -232,23 +218,17 @@ export const NewsFeedCard = ({
 						<div className='absolute right-0 top-7 z-20 w-44 rounded-xl bg-white shadow-lg border border-neutral-200/80 py-1 text-xs text-[#222224]'>
 							<button
 								type='button'
-								onClick={() => {
-									setMenuOpen(false)
-									onAction('hide')
-								}}
+								onClick={() => { setMenuOpen(false); onAction('hide') }}
 								className='w-full text-left px-3 py-2 hover:bg-neutral-100 transition-colors cursor-pointer'
 							>
 								Скрыть из ленты
 							</button>
 							<button
 								type='button'
-								onClick={() => {
-									setMenuOpen(false)
-									onAction(item.pinned ? 'unpin' : 'pin')
-								}}
+								onClick={() => { setMenuOpen(false); onAction(item.pinned ? 'unpin' : 'pin') }}
 								className='w-full text-left px-3 py-2 hover:bg-neutral-100 transition-colors cursor-pointer'
 							>
-								{item.pinned ? 'Снять отметку «важное»' : 'Отметить как важное'}
+								{item.pinned ? 'Убрать отметку «важное»' : 'Отметить как важное'}
 							</button>
 						</div>
 					)}

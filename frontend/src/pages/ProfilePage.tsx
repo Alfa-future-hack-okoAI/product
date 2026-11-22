@@ -1,48 +1,91 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import type { ProfileCompanyResponse } from '@/types/profile'
 import {
 	fetchCompanyProfile,
 	switchActiveCompany,
+	getSavedActiveCompanyId,
 	updateBusinessProfile,
 } from '@/services/profileService'
-import { activeCompany } from '@/services/session'
 import { ProfileHeaderCards } from '@/components/profile/ProfileHeaderCards'
-import { BusinessProfileModal } from '@/components/profile/BusinessProfileModal'
 import { MetricsGrid } from '@/components/profile/MetricsGrid'
+import { ProfileSkeleton } from '@/components/profile/ProfileSkeleton'
+import { BusinessProfileModal } from '@/components/profile/BusinessProfileModal'
+import { ensureCompanyAnalysis, analysisErrorMessage } from '@/services/preparationService'
+import { toast } from 'sonner'
 
 export const ProfilePage = () => {
 	const [data, setData] = useState<ProfileCompanyResponse | null>(null)
-
-	const [error, setError] = useState<string | null>(null)
+	const [isLoading, setIsLoading] = useState(true)
+	const [isSwitchingCompany, setIsSwitchingCompany] = useState(false)
 	const [editing, setEditing] = useState(false)
+	const navigate = useNavigate()
 
-	useEffect(() => {
-		const company = activeCompany()
-		if (!company) return
-		fetchCompanyProfile(company.id)
-			.then(setData)
-			.catch(() =>
-				setError('Не удалось загрузить профиль: Account-Service недоступен'),
-			)
-	}, [])
-
-	const handleSelectCompany = async (companyId: string) => {
-		await switchActiveCompany(companyId)
-		setData(await fetchCompanyProfile(companyId))
+	const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+	const prepareCompany = (profile: ProfileCompanyResponse) => {
+		if (!profile.activeCompany.aiAvailable) return
+		void ensureCompanyAnalysis(profile.activeCompany.id).catch(error => {
+			toast.error('Не удалось подготовить аналитику', { description: analysisErrorMessage(error) })
+		})
 	}
 
-	if (error) return <p className='text-sm text-[#EF3124]'>{error}</p>
-	if (!data) return null
+	// Загружаем сохранённую компанию из localStorage
+	useEffect(() => {
+		const savedId = getSavedActiveCompanyId() || undefined
+		let cancelled = false
+
+		fetchCompanyProfile(savedId)
+			.then(res => {
+				if (cancelled) return
+				if (!res.availableCompanies || res.availableCompanies.length === 0) {
+					navigate('/profile/add', { replace: true })
+					return
+				}
+				setData(res)
+				prepareCompany(res)
+			})
+			.catch(error => {
+				if (!cancelled) toast.error('Не удалось загрузить профиль', { description: analysisErrorMessage(error) })
+			})
+			.finally(() => sleep(300).then(() => { if (!cancelled) setIsLoading(false) }))
+		return () => { cancelled = true }
+	}, [navigate])
+
+	if (isLoading || !data) {
+		return (
+			<div className='bg-[#F2F3F5]'>
+				<ProfileSkeleton />
+			</div>
+		)
+	}
+
+	const handleSelectCompany = async (companyId: string) => {
+		if (companyId === data.activeCompany.id) return
+
+		setIsSwitchingCompany(true)
+		try {
+			await switchActiveCompany(companyId)
+			const updated = await fetchCompanyProfile(companyId)
+			await sleep(300)
+			setData(updated)
+			prepareCompany(updated)
+		} catch (error) {
+			toast.error('Не удалось выбрать компанию', { description: analysisErrorMessage(error) })
+		} finally {
+			setIsSwitchingCompany(false)
+		}
+	}
 
 	return (
 		<div className='bg-[#F2F3F5]'>
-			<div className='flex flex-col gap-4'>
+			<div className='flex flex-col gap-3'>
 				<ProfileHeaderCards
 					user={data.user}
 					activeCompany={data.activeCompany}
 					availableCompanies={data.availableCompanies}
 					onSelectCompany={handleSelectCompany}
-					onEditCompany={() => setEditing(true)}
+					onEditCompany={data.businessProfile ? () => setEditing(true) : undefined}
+					onAddCompany={() => navigate('/profile/add')}
 				/>
 				{editing && data.businessProfile && (
 					<BusinessProfileModal
@@ -50,16 +93,40 @@ export const ProfilePage = () => {
 						initial={data.businessProfile}
 						onClose={() => setEditing(false)}
 						onSave={async value => {
-							await updateBusinessProfile(data.activeCompany.id, value)
+							await updateBusinessProfile(data.activeCompany.id, value, data.activeCompany.aiAvailable)
 							setData(await fetchCompanyProfile(data.activeCompany.id))
 						}}
 					/>
 				)}
 
-				<MetricsGrid
-					metrics={data.metrics}
-					vulnerabilities={data.vulnerabilities}
-				/>
+				{isSwitchingCompany ? (
+					<div className='bg-white rounded-3xl p-6 border border-neutral-100 animate-pulse space-y-5'>
+						<div className='flex items-center justify-between'>
+							<div className='space-y-2'>
+								<div className='h-6 w-56 bg-neutral-200/80 rounded-lg' />
+								<div className='h-3.5 w-72 bg-neutral-100 rounded-md' />
+							</div>
+							<div className='h-9 w-36 bg-neutral-100 rounded-xl' />
+						</div>
+
+						<div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4'>
+							{Array.from({ length: 6 }).map((_, idx) => (
+								<div
+									key={idx}
+									className='p-4 rounded-2xl bg-[#F5F5F7]/70 border border-neutral-100 space-y-3'
+								>
+									<div className='h-3.5 w-28 bg-neutral-200/70 rounded-md' />
+									<div className='h-6 w-40 bg-neutral-200 rounded-lg' />
+								</div>
+							))}
+						</div>
+					</div>
+				) : (
+					<MetricsGrid
+						metrics={data.metrics}
+						vulnerabilities={data.vulnerabilities}
+					/>
+				)}
 			</div>
 		</div>
 	)

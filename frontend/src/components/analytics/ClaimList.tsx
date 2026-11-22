@@ -1,4 +1,4 @@
-import type { CardClaim } from '@/types/news'
+import type { CardClaim } from '@/types/analytics'
 import { cn } from '@/lib/utils'
 
 // Утверждения блока карточки с меткой происхождения: факт из новости или

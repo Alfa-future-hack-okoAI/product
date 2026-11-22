@@ -1,60 +1,135 @@
-import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
-import { clearSession, loadSession, saveSession } from './session'
+import axios, { type AxiosInstance, type AxiosRequestConfig } from 'axios'
 
-// Both Vite and Nginx send same-origin API requests to Go API Gateway.
-export const ACCOUNT_API = '/api/account-service'
-export const BI_API = '/api/business-impact-service/v1'
-export const INSIGHT_API = '/api/insight-service/v1'
-
-export const apiClient = axios.create({ timeout: 120_000 })
-
-apiClient.interceptors.request.use(config => {
-	const s = loadSession()
-	if (s) config.headers.Authorization = `Bearer ${s.accessToken}`
-	return config
+export const apiClient = axios.create({
+	baseURL: '/api/account-service',
+	headers: {
+		'Content-Type': 'application/json',
+	},
 })
 
-// access token Account-Service живёт 5 минут: при 401 один раз обновляем его
-// по refresh token и повторяем запрос; не вышло — на страницу входа.
-let refreshing: Promise<string | null> | null = null
+// Флаги для предотвращения параллельных повторных запросов рефреша
+let isRefreshing = false
+let failedQueue: Array<{
+	resolve: (token: string) => void
+	reject: (error: unknown) => void
+}> = []
 
-const refreshToken = async (): Promise<string | null> => {
-	const s = loadSession()
-	if (!s) return null
-	try {
-		const { data } = await axios.post(`${ACCOUNT_API}/auth/refresh`, {
-			refresh_token: s.refreshToken,
-		})
-		const current = loadSession()
-		if (!current || current.refreshToken !== s.refreshToken) return current?.accessToken ?? null
-		saveSession({
-			...current,
-			accessToken: data.access_token,
-			refreshToken: data.refresh_token,
-		})
-		return data.access_token as string
-	} catch {
-		return null
-	}
+const processQueue = (result: { error: unknown } | { token: string }) => {
+	failedQueue.forEach(promise => {
+		if ('error' in result) {
+			promise.reject(result.error)
+		} else {
+			promise.resolve(result.token)
+		}
+	})
+	failedQueue = []
 }
 
-apiClient.interceptors.response.use(undefined, async (error: AxiosError) => {
-	const config = error.config as
-		| (InternalAxiosRequestConfig & { _retried?: boolean })
-		| undefined
-	if (error.response?.status !== 401 || !config || config._retried) {
-		throw error
+// Сессия кончилась и обновить её нельзя — на страницу входа
+const logout = () => {
+	localStorage.removeItem('access_token')
+	localStorage.removeItem('refresh_token')
+	localStorage.removeItem('user_id')
+	localStorage.removeItem('user_role')
+	window.location.href = '/login'
+}
+
+// 1. Автоматически подставляем access_token в заголовок Authorization
+const authorize: Parameters<typeof apiClient.interceptors.request.use>[0] = config => {
+	const token = localStorage.getItem('access_token')
+	if (token && config.headers) {
+		config.headers.Authorization = `Bearer ${token}`
 	}
-	config._retried = true
-	refreshing ??= refreshToken().finally(() => {
-		refreshing = null
-	})
-	const token = await refreshing
-	if (!token) {
-		clearSession()
-		window.location.assign('/login')
-		throw error
-	}
-	config.headers.Authorization = `Bearer ${token}`
-	return apiClient(config)
-})
+	return config
+}
+
+apiClient.interceptors.request.use(authorize)
+
+// 2. Обрабатываем протухание токена (401) и вызываем POST /auth/refresh.
+// Ставится на каждый клиент с JWT (Account и BI): иначе на 401 от BI лента молча оставалась пустой,
+// а пользователя не выкидывало на вход. Повтор запроса идёт тем же клиентом, которым его отправили.
+export const withAuthRefresh = (client: AxiosInstance): AxiosInstance => {
+	client.interceptors.response.use(
+		response => response,
+		async error => {
+			const originalRequest = error.config as AxiosRequestConfig & {
+				_retry?: boolean
+			}
+
+			// Если ошибка не 401 или это сам запрос логина/рефреша — отдаем ошибку сразу
+			if (
+				!error.response ||
+				error.response.status !== 401 ||
+				originalRequest.url?.includes('/auth/login') ||
+				originalRequest.url?.includes('/auth/refresh')
+			) {
+				return Promise.reject(error)
+			}
+
+			if (originalRequest._retry) {
+				return Promise.reject(error)
+			}
+
+			originalRequest._retry = true
+			if (isRefreshing) {
+				// Если рефреш уже летит, ставим параллельные упавшие запросы в очередь
+				return new Promise<string>((resolve, reject) => {
+					failedQueue.push({ resolve, reject })
+				})
+					.then(token => {
+						if (originalRequest.headers) {
+							originalRequest.headers.Authorization = `Bearer ${token}`
+						}
+						return client(originalRequest)
+					})
+					.catch(err => Promise.reject(err))
+			}
+
+			isRefreshing = true
+
+			const refreshToken = localStorage.getItem('refresh_token')
+
+			if (!refreshToken) {
+				isRefreshing = false
+				logout()
+				return Promise.reject(error)
+			}
+
+			try {
+				// Вызываем ручку обновления токенов бэкенда
+				const { data } = await axios.post('/api/account-service/auth/refresh', {
+					refresh_token: refreshToken,
+				})
+
+				const newAccessToken = data.access_token
+				const newRefreshToken = data.refresh_token || refreshToken
+
+				// Сразу перезаписываем свежие токены в LocalStorage
+				localStorage.setItem('access_token', newAccessToken)
+				localStorage.setItem('refresh_token', newRefreshToken)
+
+				if (originalRequest.headers) {
+					originalRequest.headers.Authorization = `Bearer ${newAccessToken}`
+				}
+
+				processQueue({ token: newAccessToken })
+
+				return client(originalRequest)
+			} catch (refreshErr) {
+				processQueue({ error: refreshErr })
+				logout()
+				return Promise.reject(refreshErr)
+			} finally {
+				isRefreshing = false
+			}
+		},
+	)
+	return client
+}
+
+withAuthRefresh(apiClient)
+
+export const impactClient = withAuthRefresh(axios.create({ baseURL: '/api/business-impact-service/v1' }))
+export const insightClient = withAuthRefresh(axios.create({ baseURL: '/api/insight-service/v1' }))
+impactClient.interceptors.request.use(authorize)
+insightClient.interceptors.request.use(authorize)

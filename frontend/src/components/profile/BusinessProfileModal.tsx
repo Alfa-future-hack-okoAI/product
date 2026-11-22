@@ -1,9 +1,7 @@
 import { useState } from 'react'
 import { ModalDesktop } from '@alfalab/core-components-modal/desktop'
-import {
-	BUSINESS_PROFILE_FIELDS,
-	type BusinessProfile,
-} from '@/services/profileService'
+import { BUSINESS_PROFILE_FIELDS } from '@/services/profileService'
+import type { BusinessProfile } from '@/types/profile'
 
 // Бизнес-профиль компании — шесть полей, которые пользователь дополняет сам
 // (PATCH /companies/{id} Account-Service). ML учитывает их в карточках:
@@ -47,17 +45,22 @@ export const BusinessProfileModal = ({
 					пользователей компании.
 				</p>
 				<div className='flex flex-col gap-3'>
-					{BUSINESS_PROFILE_FIELDS.map(f => (
+					{BUSINESS_PROFILE_FIELDS.map(f => {
+						const current = value[f.key]
+						return (
 						<label key={f.key} className='flex flex-col gap-1 text-sm'>
 							<span className='font-medium text-[#222224]'>{f.title}</span>
 							<select
 								className='input-styles rounded-xl px-3 py-2'
-								value={value[f.key] ?? ''}
+								value={current ?? ''}
 								onChange={e =>
 									setValue(v => ({ ...v, [f.key]: e.target.value || null }))
 								}
 							>
 								<option value=''>не указано</option>
+								{current && !f.options[current] && (
+									<option value={current}>{current}</option>
+								)}
 								{Object.entries(f.options).map(([code, label]) => (
 									<option key={code} value={code}>
 										{label}
@@ -65,7 +68,8 @@ export const BusinessProfileModal = ({
 								))}
 							</select>
 						</label>
-					))}
+						)
+					})}
 				</div>
 				{error && <p className='mt-3 text-sm text-[#EF3124]'>{error}</p>}
 				<div className='mt-5 flex gap-2 justify-end'>

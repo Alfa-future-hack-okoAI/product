@@ -18,8 +18,8 @@ export const NotFinRecModal = () => {
 			</p>
 
 			{/* Модальное окно */}
-			<ModalDesktop open={isOpen} onClose={handleClose}>
-				<ModalDesktop.Header hasCloser title='Дисклеймер' />
+			<ModalDesktop open={isOpen} onClose={handleClose} size={800}>
+				<ModalDesktop.Header hasCloser sticky title='Дисклеймер' />
 				<ModalDesktop.Content>
 					<div className='text-sm text-neutral-600 space-y-2 py-2'>
 						<p>

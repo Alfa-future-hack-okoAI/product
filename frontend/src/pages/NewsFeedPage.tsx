@@ -1,20 +1,19 @@
-import { useEffect, useState, useRef } from 'react'
+import { useCallback, useEffect, useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronDown, RefreshCw } from 'feather-icons-react'
 import type { NewsFeedItem, TimePeriod } from '@/types/news'
 import {
 	fetchNewsFeed,
 	sendFeedAction,
-	triggerPeriodReport,
 	type FeedAction,
-} from '@/services/newsService.ts'
-import { mlContext } from '@/services/session'
-import { revalidatePresentation } from '@/services/preparationService'
+} from '@/services/newsService'
 import { NewsFeedCard } from '@/components/news/NewsFeedCard'
 import { NewsFeedSkeleton } from '@/components/news/NewsFeedSkeleton'
 import { cn } from '@/lib/utils'
-import { apiErrorText, retryWhileNotReady } from '@/lib/apiError'
 import okoLogoAi from '@/assets/oko-logo-ai.svg'
+import { revalidatePresentation, analysisErrorMessage, triggerPeriodReport } from '@/services/preparationService'
+import { getSavedActiveCompanyId, isSavedCompanyAddedByInn } from '@/services/profileService'
+import { AnalysisNotice } from '@/components/analytics/AnalysisNotice'
 
 const PERIOD_OPTIONS: { value: TimePeriod; label: string }[] = [
 	{ value: '24h', label: '24 ч' },
@@ -22,57 +21,64 @@ const PERIOD_OPTIONS: { value: TimePeriod; label: string }[] = [
 	{ value: '7d', label: '7 д' },
 ]
 
+const PAGE_SIZE = 10
+
 export const NewsFeedPage = () => {
 	const navigate = useNavigate()
 	const [items, setItems] = useState<NewsFeedItem[]>([])
-	const [period, setPeriod] = useState<TimePeriod>('7d')
-	// reloadKey: «обновить» перезапускает эффект загрузки, не дублируя его код
-	const [reloadKey, setReloadKey] = useState(0)
+	const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE)
+	const [period, setPeriod] = useState<TimePeriod>(() =>
+		PERIOD_OPTIONS.find(option => option.value === localStorage.getItem('selected_period'))?.value ?? '7d',
+	)
 	const [isLoading, setIsLoading] = useState(true)
-	const [isGenerating, setIsGenerating] = useState(false)
-	const [error, setError] = useState<string | null>(null)
+	const [isRefreshing, setIsRefreshing] = useState(false)
 	const [periodDropdownOpen, setPeriodDropdownOpen] = useState(false)
 	const dropdownRef = useRef<HTMLDivElement>(null)
-	const actionRevision = useRef(0)
+	const requestSequence = useRef(0)
+	const [preparationMessage, setPreparationMessage] = useState('')
+	const [error, setError] = useState('')
+	const isInnCompany = isSavedCompanyAddedByInn()
 
-	// Состояние меняется в колбэках запроса, а не в теле эффекта: так не бывает
-	// лишних перерисовок, а ответ на устаревший запрос (сменили период) отбрасывается
-	useEffect(() => {
-		const ctx = mlContext()
-		if (!ctx) return
-		let cancelled = false
-		const revision = actionRevision.current
-		retryWhileNotReady(() => fetchNewsFeed(ctx, period))
-			.then(data => {
-				if (cancelled) return
-				setItems(data)
-				setError(null)
-				void revalidatePresentation(ctx.companyId).then(async changed => {
-					if (!changed || cancelled || revision !== actionRevision.current) return
-					const updated = await fetchNewsFeed(ctx, period)
-					if (!cancelled && revision === actionRevision.current) setItems(updated)
-				}).catch(() => undefined)
-			})
-			.catch(e => !cancelled && setError(apiErrorText(e, 'ленту')))
-			.finally(() => !cancelled && setIsLoading(false))
-		return () => {
-			cancelled = true
+	// Берем реальный ID активной компании из localStorage
+	const activeCompanyId = getSavedActiveCompanyId()
+
+	const loadFeed = useCallback(async (selectedPeriod: TimePeriod, force = false) => {
+		const sequence = ++requestSequence.current
+		if (!activeCompanyId || isInnCompany) { setIsLoading(false); setItems([]); return }
+		setError('')
+		setIsLoading(true)
+		setIsRefreshing(true)
+		setVisibleCount(PAGE_SIZE)
+
+		try {
+			if (force) await revalidatePresentation(activeCompanyId, true)
+			const data = await fetchNewsFeed(activeCompanyId, selectedPeriod)
+			if (sequence === requestSequence.current) setItems(data)
+			if (!force) void revalidatePresentation(activeCompanyId).then(async updated => {
+				if (!updated || sequence !== requestSequence.current) return
+				const refreshed = await fetchNewsFeed(activeCompanyId, selectedPeriod)
+				if (sequence === requestSequence.current) setItems(refreshed)
+			}).catch(() => undefined)
+		} catch (error) {
+			console.error('Ошибка при загрузке ленты:', error)
+			if (sequence === requestSequence.current) setError(analysisErrorMessage(error))
+		} finally {
+			if (sequence === requestSequence.current) {
+				setPreparationMessage('')
+				setIsLoading(false)
+				setIsRefreshing(false)
+			}
 		}
-	}, [period, reloadKey])
+	}, [activeCompanyId, isInnCompany])
 
-	const reload = (nextPeriod?: TimePeriod) => {
-		setIsLoading(true)
-		if (nextPeriod) setPeriod(nextPeriod)
-		setReloadKey(k => k + 1)
-	}
-
-	const handleRefresh = async () => {
-		const ctx = mlContext()
-		if (!ctx) return
-		setIsLoading(true)
-		await revalidatePresentation(ctx.companyId, true).catch(() => undefined)
-		reload()
-	}
+	useEffect(() => {
+		localStorage.setItem('selected_period', period)
+		if (!activeCompanyId) { navigate('/profile', { replace: true }); return }
+		// eslint-disable-next-line react-hooks/set-state-in-effect -- запуск загрузки ленты для нового периода
+		void loadFeed(period)
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- номер запроса, а не ссылка на DOM
+		return () => { requestSequence.current++ }
+	}, [period, activeCompanyId, loadFeed, navigate])
 
 	useEffect(() => {
 		const handleClickOutside = (e: MouseEvent) => {
@@ -88,10 +94,8 @@ export const NewsFeedPage = () => {
 		return () => document.removeEventListener('mousedown', handleClickOutside)
 	}, [periodDropdownOpen])
 
-	// Нажатие на "ai ↗" у конкретной новости -> редирект в чат; первый вопрос
-	// по этой новости отправляет сама страница чата, чтобы показать ответ
 	const handleDiscussSingleNews = (item: NewsFeedItem) => {
-		const params = new URLSearchParams({ newsId: item.id, title: item.title })
+		const params = new URLSearchParams({ contextFeedItemId: item.id, title: item.title })
 		if (item.cardId && item.cardRevision) {
 			params.set('cardId', item.cardId)
 			params.set('revision', String(item.cardRevision))
@@ -100,55 +104,54 @@ export const NewsFeedPage = () => {
 		navigate(`/ai?${params}`)
 	}
 
-	// Меню новости. Экран меняется сразу, ML запоминает выбор в профиле показа;
-	// не получилось — возвращаем как было
 	const handleFeedAction = async (item: NewsFeedItem, action: FeedAction) => {
-		const ctx = mlContext()
-		if (!ctx) return
-		actionRevision.current += 1
-		const before = items
-		setItems(list =>
-			action === 'hide'
-				? list.filter(x => x.id !== item.id)
-				: list.map(x =>
-						x.id === item.id ? { ...x, pinned: action === 'pin' } : x,
-					),
-		)
+		if (!activeCompanyId) return
+		const sequence = ++requestSequence.current
+		setIsRefreshing(true)
 		try {
-			await sendFeedAction(ctx, item.id, action)
-			reload()
-		} catch {
-			setItems(before)
+			await sendFeedAction(activeCompanyId, item.id, action)
+			const updated = await fetchNewsFeed(activeCompanyId, period)
+			if (sequence === requestSequence.current) setItems(updated)
+		} catch (error) {
+			if (sequence === requestSequence.current) setError(analysisErrorMessage(error))
+		} finally {
+			if (sequence === requestSequence.current) setIsRefreshing(false)
 		}
 	}
 
-	// Нажатие на "отчет за период" -> запуск анализа всех новостей за период
 	const handleGeneratePeriodReport = async () => {
-		const ctx = mlContext()
-		if (!ctx) return
-		setIsGenerating(true)
-		const params = new URLSearchParams({ period })
+		if (!activeCompanyId) return
+		setError('')
+		setIsRefreshing(true)
+		setPreparationMessage('Анализируем новости компании… Это может занять несколько минут.')
 		try {
-			const requestId = await triggerPeriodReport(ctx, period)
+			const requestId = await triggerPeriodReport(activeCompanyId, period)
+			const params = new URLSearchParams({ period })
 			if (requestId) params.set('requestId', requestId)
-		} catch {
-			// сводка всё равно откроется — с уже построенными карточками
-		} finally {
-			setIsGenerating(false)
-		}
-		navigate(`/analytics?${params}`)
+			navigate(`/analytics?${params}`)
+		} catch (error) { setError(analysisErrorMessage(error)) }
+		finally { setIsRefreshing(false); setPreparationMessage('') }
 	}
 
 	const currentPeriodLabel =
-		PERIOD_OPTIONS.find(p => p.value === period)?.label ?? '24 ч'
+		PERIOD_OPTIONS.find(p => p.value === period)?.label ?? '7 д'
+
+	// Отрезаем ровно столько новостей, сколько нужно показать (10, 20, 30...)
+	const visibleItems = items.slice(0, visibleCount)
+	const hasMore = visibleCount < items.length
+
+	const handleShowMore = () => {
+		setVisibleCount(prev => prev + PAGE_SIZE)
+	}
 
 	return (
-		<div className='min-h-screen'>
 			<div className='max-w-5xl mx-auto'>
+				<AnalysisNotice message={preparationMessage} error={error} onRetry={() => loadFeed(period)} />
+				{isInnCompany && <AnalysisNotice message='Для компаний, добавленных по ИНН, новости и ML-аналитика пока недоступны.' />}
 				<section className='summary-section'>
 					{/* Верхняя панель: Заголовок + фильтр времени слева, кнопки справа */}
 					<div className='flex flex-wrap items-center justify-between gap-4 mb-5'>
-						<div className='flex items-center gap-2 text-lg font-semibold text-[#222224]'>
+						<div className='flex items-center gap-2 text-xl font-semibold text-[#222224]'>
 							<h1>Лента новостей</h1>
 							<span className='text-neutral-400'>•</span>
 
@@ -175,7 +178,7 @@ export const NewsFeedPage = () => {
 												key={opt.value}
 												type='button'
 												onClick={() => {
-													reload(opt.value)
+													setPeriod(opt.value)
 													setPeriodDropdownOpen(false)
 												}}
 												className={cn(
@@ -196,22 +199,21 @@ export const NewsFeedPage = () => {
 						<div className='flex items-center gap-2'>
 							<button
 								type='button'
-								onClick={handleRefresh}
-								disabled={isLoading}
+								onClick={() => loadFeed(period, true)}
+								disabled={isRefreshing}
 								title='Обновить ленту новостей'
 								className='w-8 h-8 rounded-[12px] border border-neutral-300 inline-flex items-center justify-center text-neutral-700 hover:border-[#222224] hover:bg-neutral-100 transition-colors cursor-pointer disabled:opacity-50'
 							>
 								<RefreshCw
-									className={cn('w-3.5 h-3.5', isLoading && 'animate-spin')}
+									className={cn('w-3.5 h-3.5', isRefreshing && 'animate-spin')}
 								/>
 							</button>
 							<div className='ai-button-container'>
 								<button
 									type='button'
 									onClick={handleGeneratePeriodReport}
-									disabled={isGenerating}
-									title='Око разберёт главные новости периода для вашей компании (до минуты)'
-									className='ai-button disabled:opacity-60'
+									disabled={isRefreshing || isInnCompany}
+									className='ai-button'
 								>
 									<img
 										src={okoLogoAi}
@@ -219,37 +221,61 @@ export const NewsFeedPage = () => {
 										className='w-3.5 h-3.5 object-contain shrink-0'
 									/>
 									<span className='bg-oko-gradient bg-clip-text text-transparent font-medium leading-normal'>
-										{isGenerating ? 'готовим отчёт…' : 'отчет за период'}
+										отчет за период
 									</span>
 								</button>
 							</div>
 						</div>
 					</div>
 
-					{/* Список новостей или скелетоны при загрузке */}
-					{error && <p className='text-sm text-[#EF3124] mb-3'>{error}</p>}
-					{isLoading ? (
-						<NewsFeedSkeleton count={6} />
-					) : !error && items.length === 0 ? (
-						<p className='text-sm text-neutral-500'>
-							За этот период новостей, связанных с компанией, нет. Попробуйте
-							период 7 д.
-						</p>
+					{/* Список новостей или состояния загрузки/пустоты */}
+					{error || isInnCompany ? null : isLoading ? (
+						// 1. Состояние загрузки
+						<NewsFeedSkeleton count={10} />
+					) : items.length === 0 ? (
+						// 2. Состояние, когда новостей нет
+						<div className='bg-white rounded-2xl p-12 text-center border border-neutral-100 flex flex-col items-center justify-center min-h-[70vh]'>
+							<div className='w-16 h-16 bg-neutral-50 rounded-full flex items-center justify-center mb-4'>
+								<span className='text-2xl'>📰</span>
+							</div>
+							<h3 className='text-lg font-semibold text-[#222224] mb-2'>
+								Новостей пока нет
+							</h3>
+							<p className='text-sm text-neutral-500 max-w-sm'>
+								За выбранный период ({currentPeriodLabel}) релевантных новостей
+								не найдено. Попробуйте изменить период или обновить список позже.
+							</p>
+							{period !== '7d' && <button type='button' className='mt-4 underline' onClick={() => setPeriod('7d')}>Показать за 7 дней</button>}
+						</div>
 					) : (
+						// 3. Рендер списка новостей
 						<div className='flex flex-col gap-3'>
-							{items.map((item, index) => (
+							{visibleItems.map((item, index) => (
 								<NewsFeedCard
 									key={item.id}
 									item={item}
 									index={index}
-									onDiscussWithAi={handleDiscussSingleNews}
+									actionsDisabled={isRefreshing}
 									onAction={action => handleFeedAction(item, action)}
+									onDiscussWithAi={handleDiscussSingleNews}
 								/>
 							))}
+
+							{/* Кнопка подгрузки по 10 штук */}
+							{hasMore && (
+								<div className='pt-3 flex justify-center'>
+									<button
+										type='button'
+										onClick={handleShowMore}
+										className='px-6 py-2.5 rounded-xl bg-white border border-neutral-200/90 text-sm font-medium text-[#222224] hover:border-[#EF3124] hover:text-[#EF3124] transition-colors cursor-pointer'
+									>
+										Показать еще
+									</button>
+								</div>
+							)}
 						</div>
 					)}
 				</section>
 			</div>
-		</div>
 	)
 }
