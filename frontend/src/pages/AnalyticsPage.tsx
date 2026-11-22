@@ -143,6 +143,8 @@ export const AnalyticsSummaryPage = () => {
 		)
 	}
 
+	const emptyReport = requestId && data.highlights.length === 0
+
 	return (
 		<div className='bg-[#F2F3F5]'>
 			<div className='mx-auto flex flex-col gap-5'>
@@ -318,12 +320,12 @@ export const AnalyticsSummaryPage = () => {
 								<span className='text-2xl'>📰</span>
 							</div>
 							<h3 className='text-lg font-semibold text-[#222224] mb-2'>
-								Новостей пока нет
+								{emptyReport ? 'Отчёт готов' : 'Новостей пока нет'}
 							</h3>
 							<p className='text-sm text-neutral-500 max-w-sm'>
-								За выбранный период ({currentPeriodLabel}) релевантных новостей
-								не найдено. Попробуйте изменить период или обновить список
-								позже.
+								{emptyReport
+									? 'За выбранный период нет карточек для вашей компании и роли.'
+									: `За выбранный период (${currentPeriodLabel}) релевантных новостей не найдено. Попробуйте изменить период или обновить список позже.`}
 							</p>
 							{period !== '7d' && <button type='button' className='mt-4 underline' onClick={() => setPeriod('7d')}>Показать за 7 дней</button>}
 						</div>
