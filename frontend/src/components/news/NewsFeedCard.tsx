@@ -169,7 +169,7 @@ export const NewsFeedCard = ({
 					<span
 						className={cn('badge-base text-[12px] py-0 px-2', badge.className)}
 					>
-						{item.statusLabel || badge.label}
+						{badge.label}
 					</span>
 
 					{/* Кружок ранга (от 1 до 10) */}

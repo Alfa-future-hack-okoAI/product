@@ -26,6 +26,7 @@ export const HighlightCard = ({ item }: HighlightCardProps) => {
 	const badge = STATUS_MAP[item.status] ?? STATUS_MAP.high_risk
 
 	const details = item.details
+	const roleView = item.roleView
 	const hasDetails = Boolean(
 		details &&
 		(details.whatHappened?.length > 0 ||
@@ -33,17 +34,17 @@ export const HighlightCard = ({ item }: HighlightCardProps) => {
 			details.consequences?.length > 0 ||
 			details.actions?.length > 0 ||
 			details.bankView?.length > 0 ||
-			details.hypotheses?.length > 0),
+			details.hypotheses?.length > 0 ||
+			roleView?.forYou.length ||
+			roleView?.actions.length ||
+			item.generatedBy === 'rules'),
 	)
 
 	return (
 		<motion.div className='highlight-card'>
 			{/* Верхняя строка: бейдж статуса + дата */}
 			<div className='flex items-center justify-between gap-2 mb-3'>
-				<div className='flex items-center gap-2'>
-					<span className={cn('badge-base', badge.className)}>{badge.label}</span>
-					{item.generatedBy === 'rules' && <span className='badge-base bg-[#EFEFEF] border-none text-[#6C6C6C]'>без модели</span>}
-				</div>
+				<span className={cn('badge-base', badge.className)}>{badge.label}</span>
 				<span className='badge-base bg-[#EFEFEF] border-none text-[#6C6C6C] text-xs tabular-nums'>
 					{item.publishedAt}
 				</span>
@@ -70,12 +71,6 @@ export const HighlightCard = ({ item }: HighlightCardProps) => {
 			<p className='text-sm text-[#222224]/90 leading-relaxed'>
 				{item.summary}
 			</p>
-			{Boolean(item.roleView?.forYou.length) && (
-				<p className='text-sm text-[#222224]/90 leading-relaxed'>
-					<strong>Для вас ({item.roleView?.title})</strong> {item.roleView?.forYou.map(claim => claim.text).join(' ')}
-				</p>
-			)}
-
 			{/* Раскрывающийся блок с детальной аналитикой из объекта card */}
 			{hasDetails && details && (
 				<>
@@ -90,6 +85,19 @@ export const HighlightCard = ({ item }: HighlightCardProps) => {
 								className='overflow-hidden'
 							>
 								<div className='pt-4 mt-4 border-t border-neutral-200/80 flex flex-col gap-3'>
+									{item.generatedBy === 'rules' && (
+										<div>
+											<span className='badge-base bg-[#EFEFEF] border-none text-[#6C6C6C] text-xs'>без модели</span>
+										</div>
+									)}
+									{roleView && roleView.forYou.length > 0 && (
+										<div className='detail-box'>
+											<h4 className='font-semibold text-base mb-1.5'>Для вас ({roleView.title})</h4>
+											<div className='space-y-1.5 text-sm leading-relaxed'>
+												{roleView.forYou.map((claim, index) => <p key={index}>{claim.text}</p>)}
+											</div>
+										</div>
+									)}
 									{/* 1. Что случилось (text + quote) */}
 									{details.whatHappened?.length > 0 && (
 										<div className='detail-box'>
@@ -120,9 +128,7 @@ export const HighlightCard = ({ item }: HighlightCardProps) => {
 													? 'почему важно'
 													: 'почему не учтено'}
 											</h4>
-											<div className='space-y-1.5 text-sm leading-relaxed'>
 											<ClaimList claims={item.impactClaims.whyImportant} />
-											</div>
 										</div>
 									)}
 
@@ -132,9 +138,7 @@ export const HighlightCard = ({ item }: HighlightCardProps) => {
 											<h4 className='font-semibold text-base mb-1.5'>
 												последствия
 											</h4>
-											<div className='space-y-1.5 text-sm leading-relaxed'>
 											<ClaimList claims={item.impactClaims.consequences} />
-											</div>
 										</div>
 									)}
 

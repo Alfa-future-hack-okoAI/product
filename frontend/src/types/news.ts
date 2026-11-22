@@ -16,7 +16,6 @@ export interface NewsFeedItem {
 	sourceLogo?: string
 	publishedAt: string
 	status: ImpactStatus
-	statusLabel?: string
 	rank?: number
 	rankRaw?: number
 	imageUrl?: string

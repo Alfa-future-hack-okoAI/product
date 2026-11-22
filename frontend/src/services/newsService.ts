@@ -25,7 +25,6 @@ export const fetchNewsFeed = async (
 				imageUrl: display.imageUrl ?? undefined,
 				publishedAt: formatDateTime(article.published_at),
 				status,
-				statusLabel: display.statusLabel ?? undefined,
 				rank: rank ?? undefined,
 				rankRaw: rank_raw,
 				pinned: display.pinned,
