@@ -2,25 +2,27 @@
 
 /* Подключение шрифтов Factor A */
 @font-face {
-    font-family: 'Styrene UI';
-    src: url('https://alfabank.gcdn.co/media/fonts/styrene-ui/styrene-ui_regular.woff2') format('woff2'),
-         url('https://alfabank.gcdn.co/media/fonts/styrene-ui/styrene-ui_regular.woff') format('woff');
-    font-weight: 400;
-    font-style: normal;
+  font-family: 'Factor A';
+  src: url('./assets/fonts/FactorA-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
 }
+
 @font-face {
-    font-family: 'Styrene UI';
-    src: url('https://alfabank.gcdn.co/media/fonts/styrene-ui/styrene-ui_medium.woff2') format('woff2'),
-         url('https://alfabank.gcdn.co/media/fonts/styrene-ui/styrene-ui_medium.woff') format('woff');
-    font-weight: 500;
-    font-style: normal;
+  font-family: 'Factor A';
+  src: url('./assets/fonts/FactorAMedium-Regular.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
 }
+
 @font-face {
-    font-family: 'Styrene UI';
-    src: url('https://alfabank.gcdn.co/media/fonts/styrene-ui/styrene-ui_bold.woff2') format('woff2'),
-         url('https://alfabank.gcdn.co/media/fonts/styrene-ui/styrene-ui_bold.woff') format('woff');
-    font-weight: 700;
-    font-style: normal;
+  font-family: 'Factor A';
+  src: url('./assets/fonts/FactorA-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
 }
 
 @font-face {
@@ -32,6 +34,7 @@
 }
 
 @theme {
+  --font-sans: "Factor A", system-ui, -apple-system, sans-serif;
   --font-logo: "Futura Bold Condensed", sans-serif;
   --background-image-oko-gradient: linear-gradient(to right, #FF0041 0%, #CD002C 15%, #630000 100%);
 }
@@ -70,7 +73,7 @@
 body {
   margin: 0;
   background: #F2F3F5;
-  font-family: 'Factor A', system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
 }
 
 /* h1,
