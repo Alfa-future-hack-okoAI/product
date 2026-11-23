@@ -6,11 +6,9 @@ import type { NewsFeedItem, TimePeriod } from '@/types/news'
 export const fetchNewsFeed = async (
 	companyId: string,
 	period: TimePeriod,
-	limit: number,
-): Promise<{ items: NewsFeedItem[]; total: number }> => {
-	const pageSize = Math.min(limit, 100)
+): Promise<NewsFeedItem[]> => {
 	const read = async (page: number) => (await impactClient.get<ImpactView>('/feed', {
-		params: { company_id: companyId, period, sort_by: 'rank', collapse: true, page, page_size: pageSize },
+		params: { company_id: companyId, period, sort_by: 'rank', collapse: true, page, page_size: 100 },
 	})).data
 
 	const items: NewsFeedItem[] = []
@@ -36,9 +34,7 @@ export const fetchNewsFeed = async (
 				analysisId: analysis_id ?? undefined,
 			})
 		}
-		if (!data.items.length || items.length >= data.total || items.length >= limit) {
-			return { items: items.slice(0, limit), total: data.total }
-		}
+		if (!data.items.length || items.length >= data.total) return items
 	}
 }
 
