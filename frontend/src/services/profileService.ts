@@ -158,6 +158,8 @@ const formatRegistrationDate = (raw?: string | null): string => {
 export const fetchCompanyProfile = async (
 	targetCompanyId?: string,
 ): Promise<ProfileCompanyResponse> => {
+	const desiredId = targetCompanyId || getSavedActiveCompanyId()
+	const desiredDetail = desiredId ? fetchCompanyDetail(desiredId).catch(() => undefined) : undefined
 	const [user, availableCompanies] = await Promise.all([
 		fetchCurrentUser(),
 		fetchUserCompanies(),
@@ -182,14 +184,13 @@ export const fetchCompanyProfile = async (
 		}
 	}
 
-	const storedId = getSavedActiveCompanyId()
-	const desiredId = targetCompanyId || storedId
 	const selectedItem =
 		availableCompanies.find(c => c.id === desiredId) ||
 		availableCompanies.find(c => c.isSynthetic && c.profileAvailable) ||
 		availableCompanies.find(c => c.isSynthetic) || availableCompanies[0]
 
-	const detail = await fetchCompanyDetail(selectedItem.id)
+	const prefetched = selectedItem.id === desiredId ? await desiredDetail : undefined
+	const detail = prefetched ?? await fetchCompanyDetail(selectedItem.id)
 
 	const rawInn = detail.inn ? String(detail.inn).trim() : selectedItem.inn
 	const isSynthetic = !rawInn || detail.source === 'fixture'

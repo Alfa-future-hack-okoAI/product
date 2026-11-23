@@ -1,5 +1,4 @@
 import { impactClient } from './apiClient'
-import { readPreparedView } from './preparationService'
 import { formatDateTime } from '@/lib/format'
 import type { ImpactView } from './impactTypes'
 import type { NewsFeedItem, TimePeriod } from '@/types/news'
@@ -7,14 +6,16 @@ import type { NewsFeedItem, TimePeriod } from '@/types/news'
 export const fetchNewsFeed = async (
 	companyId: string,
 	period: TimePeriod,
-): Promise<NewsFeedItem[]> => {
+	limit: number,
+): Promise<{ items: NewsFeedItem[]; total: number }> => {
+	const pageSize = Math.min(limit, 100)
 	const read = async (page: number) => (await impactClient.get<ImpactView>('/feed', {
-		params: { company_id: companyId, period, sort_by: 'rank', collapse: true, page, page_size: 100 },
+		params: { company_id: companyId, period, sort_by: 'rank', collapse: true, page, page_size: pageSize },
 	})).data
 
 	const items: NewsFeedItem[] = []
 	for (let page = 1; ; page++) {
-		const data = page === 1 ? await readPreparedView(companyId, () => read(page)) : await read(page)
+		const data = await read(page)
 		for (const { article, card, display, status, rank, rank_raw, analysis_id } of data.items) {
 			items.push({
 				id: display.id ?? article.news_id,
@@ -35,7 +36,9 @@ export const fetchNewsFeed = async (
 				analysisId: analysis_id ?? undefined,
 			})
 		}
-		if (!data.items.length || items.length >= data.total) return items
+		if (!data.items.length || items.length >= data.total || items.length >= limit) {
+			return { items: items.slice(0, limit), total: data.total }
+		}
 	}
 }
 

@@ -37,6 +37,7 @@ export const AnalyticsSummaryPage = () => {
 	const setPeriod = (nextPeriod: TimePeriod) => setSearchParams({ period: nextPeriod }, { replace: true })
 	const [data, setData] = useState<NewsSummaryResponse | null>(null)
 	const [isLoading, setIsLoading] = useState(!isInnCompany)
+	const [isRefreshing, setIsRefreshing] = useState(false)
 	const [activeFilter, setActiveFilter] = useState<FilterStatus>('all')
 	const [periodDropdownOpen, setPeriodDropdownOpen] = useState(false)
 	const dropdownRef = useRef<HTMLDivElement>(null)
@@ -49,20 +50,25 @@ export const AnalyticsSummaryPage = () => {
 		if (isInnCompany || !activeCompanyId) return
 		const sequence = ++requestSequence.current
 		setError('')
-		setIsLoading(true)
+		setIsLoading(!force)
+		setIsRefreshing(force)
+		if (!force) setData(null)
 		try {
 			if (force && !requestId) await revalidatePresentation(activeCompanyId, true)
-			const res = await fetchNewsSummary(activeCompanyId, period, requestId)
+			const res = await fetchNewsSummary(activeCompanyId, period, requestId, { waitForPreparation: false })
 			if (sequence === requestSequence.current) setData(res)
 			if (!force && !requestId) void revalidatePresentation(activeCompanyId).then(async updated => {
 				if (!updated || sequence !== requestSequence.current) return
-				const refreshed = await fetchNewsSummary(activeCompanyId, period)
+				const refreshed = await fetchNewsSummary(activeCompanyId, period, undefined, { waitForPreparation: false })
 				if (sequence === requestSequence.current) setData(refreshed)
 			}).catch(() => undefined)
 		} catch (error) {
 			if (sequence === requestSequence.current) setError(analysisErrorMessage(error))
 		} finally {
-			if (sequence === requestSequence.current) setIsLoading(false)
+			if (sequence === requestSequence.current) {
+				setIsLoading(false)
+				setIsRefreshing(false)
+			}
 		}
 	}, [isInnCompany, activeCompanyId, period, requestId])
 
@@ -125,7 +131,7 @@ export const AnalyticsSummaryPage = () => {
 		)
 	}
 
-	if (error) return <AnalysisNotice error={error} onRetry={() => loadSummary(true)} />
+	if (error && !data) return <AnalysisNotice error={error} onRetry={() => loadSummary(true)} />
 	if (isLoading || !data) {
 		return (
 			<div className='min-h-screen bg-[#F2F3F5] space-y-5 animate-pulse'>
@@ -148,6 +154,7 @@ export const AnalyticsSummaryPage = () => {
 	return (
 		<div className='bg-[#F2F3F5]'>
 			<div className='mx-auto flex flex-col gap-5'>
+				{error && <AnalysisNotice error={error} onRetry={() => loadSummary(true)} />}
 				{/* Верхний блок: Аналитика компании + переключатель периода */}
 				<section className='summary-section flex flex-col gap-3'>
 					<div className='flex items-center justify-between'>
@@ -202,10 +209,11 @@ export const AnalyticsSummaryPage = () => {
 							<button
 								type='button'
 								onClick={() => void loadSummary(true)}
+								disabled={isRefreshing}
 								title='Обновить аналитику'
 								className='w-6 h-6 rounded-full bg-[#F2F3F5] border border-neutral-300 inline-flex items-center justify-center text-neutral-700 hover:border-[#222224] hover:bg-neutral-200 transition-colors cursor-pointer'
 							>
-								<RefreshCw className='w-3.5 h-3.5' />
+								<RefreshCw className={cn('w-3.5 h-3.5', isRefreshing && 'animate-spin')} />
 							</button>
 						</div>
 					</div>

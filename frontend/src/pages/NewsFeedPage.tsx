@@ -25,8 +25,7 @@ const PAGE_SIZE = 10
 
 export const NewsFeedPage = () => {
 	const navigate = useNavigate()
-	const [items, setItems] = useState<NewsFeedItem[]>([])
-	const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE)
+	const [{ items, total }, setFeed] = useState<{ items: NewsFeedItem[]; total: number }>({ items: [], total: 0 })
 	const [period, setPeriod] = useState<TimePeriod>(() =>
 		PERIOD_OPTIONS.find(option => option.value === localStorage.getItem('selected_period'))?.value ?? '7d',
 	)
@@ -44,20 +43,20 @@ export const NewsFeedPage = () => {
 
 	const loadFeed = useCallback(async (selectedPeriod: TimePeriod, force = false) => {
 		const sequence = ++requestSequence.current
-		if (!activeCompanyId || isInnCompany) { setIsLoading(false); setItems([]); return }
+		if (!activeCompanyId || isInnCompany) { setIsLoading(false); setFeed({ items: [], total: 0 }); return }
 		setError('')
-		setIsLoading(true)
+		setIsLoading(!force)
 		setIsRefreshing(true)
-		setVisibleCount(PAGE_SIZE)
+		if (!force) setFeed({ items: [], total: 0 })
 
 		try {
 			if (force) await revalidatePresentation(activeCompanyId, true)
-			const data = await fetchNewsFeed(activeCompanyId, selectedPeriod)
-			if (sequence === requestSequence.current) setItems(data)
+			const data = await fetchNewsFeed(activeCompanyId, selectedPeriod, PAGE_SIZE)
+			if (sequence === requestSequence.current) setFeed(data)
 			if (!force) void revalidatePresentation(activeCompanyId).then(async updated => {
 				if (!updated || sequence !== requestSequence.current) return
-				const refreshed = await fetchNewsFeed(activeCompanyId, selectedPeriod)
-				if (sequence === requestSequence.current) setItems(refreshed)
+				const refreshed = await fetchNewsFeed(activeCompanyId, selectedPeriod, PAGE_SIZE)
+				if (sequence === requestSequence.current) setFeed(refreshed)
 			}).catch(() => undefined)
 		} catch (error) {
 			console.error('Ошибка при загрузке ленты:', error)
@@ -110,8 +109,8 @@ export const NewsFeedPage = () => {
 		setIsRefreshing(true)
 		try {
 			await sendFeedAction(activeCompanyId, item.id, action)
-			const updated = await fetchNewsFeed(activeCompanyId, period)
-			if (sequence === requestSequence.current) setItems(updated)
+			const updated = await fetchNewsFeed(activeCompanyId, period, Math.max(items.length, PAGE_SIZE))
+			if (sequence === requestSequence.current) setFeed(updated)
 		} catch (error) {
 			if (sequence === requestSequence.current) setError(analysisErrorMessage(error))
 		} finally {
@@ -136,12 +135,19 @@ export const NewsFeedPage = () => {
 	const currentPeriodLabel =
 		PERIOD_OPTIONS.find(p => p.value === period)?.label ?? '7 д'
 
-	// Отрезаем ровно столько новостей, сколько нужно показать (10, 20, 30...)
-	const visibleItems = items.slice(0, visibleCount)
-	const hasMore = visibleCount < items.length
-
-	const handleShowMore = () => {
-		setVisibleCount(prev => prev + PAGE_SIZE)
+	const handleShowMore = async () => {
+		if (!activeCompanyId || isRefreshing) return
+		const sequence = ++requestSequence.current
+		setError('')
+		setIsRefreshing(true)
+		try {
+			const updated = await fetchNewsFeed(activeCompanyId, period, items.length + PAGE_SIZE)
+			if (sequence === requestSequence.current) setFeed(updated)
+		} catch (error) {
+			if (sequence === requestSequence.current) setError(analysisErrorMessage(error))
+		} finally {
+			if (sequence === requestSequence.current) setIsRefreshing(false)
+		}
 	}
 
 	return (
@@ -229,7 +235,7 @@ export const NewsFeedPage = () => {
 					</div>
 
 					{/* Список новостей или состояния загрузки/пустоты */}
-					{error || isInnCompany ? null : isLoading ? (
+					{(error && !items.length) || isInnCompany ? null : isLoading ? (
 						// 1. Состояние загрузки
 						<NewsFeedSkeleton count={10} />
 					) : items.length === 0 ? (
@@ -250,7 +256,7 @@ export const NewsFeedPage = () => {
 					) : (
 						// 3. Рендер списка новостей
 						<div className='flex flex-col gap-3'>
-							{visibleItems.map((item, index) => (
+								{items.map((item, index) => (
 								<NewsFeedCard
 									key={item.id}
 									item={item}
@@ -262,11 +268,12 @@ export const NewsFeedPage = () => {
 							))}
 
 							{/* Кнопка подгрузки по 10 штук */}
-							{hasMore && (
+							{items.length < total && (
 								<div className='pt-3 flex justify-center'>
 									<button
 										type='button'
 										onClick={handleShowMore}
+										disabled={isRefreshing}
 										className='px-6 py-2.5 rounded-xl bg-white border border-neutral-200/90 text-sm font-medium text-[#222224] hover:border-[#EF3124] hover:text-[#EF3124] transition-colors cursor-pointer'
 									>
 										Показать еще

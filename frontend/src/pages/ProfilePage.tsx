@@ -11,17 +11,18 @@ import { ProfileHeaderCards } from '@/components/profile/ProfileHeaderCards'
 import { MetricsGrid } from '@/components/profile/MetricsGrid'
 import { ProfileSkeleton } from '@/components/profile/ProfileSkeleton'
 import { BusinessProfileModal } from '@/components/profile/BusinessProfileModal'
+import { AnalysisNotice } from '@/components/analytics/AnalysisNotice'
 import { ensureCompanyAnalysis, analysisErrorMessage } from '@/services/preparationService'
 import { toast } from 'sonner'
 
 export const ProfilePage = () => {
 	const [data, setData] = useState<ProfileCompanyResponse | null>(null)
 	const [isLoading, setIsLoading] = useState(true)
+	const [loadError, setLoadError] = useState('')
 	const [isSwitchingCompany, setIsSwitchingCompany] = useState(false)
 	const [editing, setEditing] = useState(false)
 	const navigate = useNavigate()
 
-	const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 	const prepareCompany = (profile: ProfileCompanyResponse) => {
 		if (!profile.activeCompany.aiAvailable) return
 		void ensureCompanyAnalysis(profile.activeCompany.id).catch(error => {
@@ -45,12 +46,13 @@ export const ProfilePage = () => {
 				prepareCompany(res)
 			})
 			.catch(error => {
-				if (!cancelled) toast.error('Не удалось загрузить профиль', { description: analysisErrorMessage(error) })
+				if (!cancelled) setLoadError(analysisErrorMessage(error))
 			})
-			.finally(() => sleep(300).then(() => { if (!cancelled) setIsLoading(false) }))
+			.finally(() => { if (!cancelled) setIsLoading(false) })
 		return () => { cancelled = true }
 	}, [navigate])
 
+	if (loadError) return <AnalysisNotice error={loadError} onRetry={() => window.location.reload()} />
 	if (isLoading || !data) {
 		return (
 			<div className='bg-[#F2F3F5]'>
@@ -66,7 +68,6 @@ export const ProfilePage = () => {
 		try {
 			await switchActiveCompany(companyId)
 			const updated = await fetchCompanyProfile(companyId)
-			await sleep(300)
 			setData(updated)
 			prepareCompany(updated)
 		} catch (error) {
