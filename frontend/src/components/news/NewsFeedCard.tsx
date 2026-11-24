@@ -5,6 +5,7 @@ import type { NewsFeedItem, ImpactStatus } from '@/types/news'
 import { cn } from '@/lib/utils'
 import okoLogoCard from '@/assets/oko-card.png'
 import type { FeedAction } from '@/services/newsService'
+import { SameEventSources } from './SameEventSources'
 
 const STATUS_BADGE_MAP: Record<
 	ImpactStatus,
@@ -67,7 +68,6 @@ export const NewsFeedCard = ({
 	onDiscussWithAi,
 }: NewsFeedCardProps) => {
 	const [menuOpen, setMenuOpen] = useState(false)
-	const [relatedOpen, setRelatedOpen] = useState(false)
 	const menuRef = useRef<HTMLDivElement>(null)
 
 	// Безопасный фоллбэк, если с бэка прилетит нестандартный статус
@@ -118,6 +118,7 @@ export const NewsFeedCard = ({
 
 			{/* Центральная часть: Заголовок + нижняя инфо-панель */}
 			<div className='flex-1 flex flex-col justify-between min-w-0 py-0.5'>
+				{item.notice && <p className='mb-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900'>{item.notice}</p>}
 				{/* Заголовок-ссылка на первоисточник */}
 				<a
 					href={item.url}
@@ -186,18 +187,7 @@ export const NewsFeedCard = ({
 					)}
 					{item.pinned && <span className='badge-base badge-unaccounted-amber'>важное</span>}
 				</div>
-				{Boolean(item.sameEvent?.length) && (
-					<div className='mt-2 text-xs text-neutral-500'>
-						<button type='button' className='cursor-pointer' aria-expanded={relatedOpen}
-							onClick={() => setRelatedOpen(open => !open)}>
-							ещё {item.sameEvent?.length} публ. о том же событии
-						</button>
-						{relatedOpen && item.sameEvent?.map(related => (
-							<div key={related.id}>{related.url ? <a href={related.url} target='_blank'
-								rel='noopener noreferrer'>{related.title}</a> : related.title}</div>
-						))}
-					</div>
-				)}
+				<SameEventSources sources={item.sameEvent} />
 			</div>
 
 			{/* Правая колонка: Меню (сверху) + Кнопка "ai ↗" (снизу) */}

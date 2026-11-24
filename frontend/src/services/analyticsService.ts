@@ -1,23 +1,42 @@
 import { impactClient } from './apiClient'
 import { readPreparedView } from './preparationService'
 import { formatDateTime } from '@/lib/format'
-import type { ImpactFeedItem, ImpactView } from './impactTypes'
-import type { HighlightItem, NewsSummaryResponse } from '@/types/analytics'
+import type { ImpactClaim, ImpactFeedItem, ImpactView } from './impactTypes'
+import { CLAIM_BLOCK_LABELS, type CardClaims, type ClaimBlock, type HighlightItem, type NewsSummaryResponse } from '@/types/analytics'
 import type { TimePeriod } from '@/types/news'
 
-function mapHighlight({ card, article, highlight, rank }: ImpactFeedItem): HighlightItem | null {
+const SOURCE_NAMES: Record<string, string> = {
+	alfa: 'Альфа-Банк',
+	news: 'Новость',
+	company: 'Профиль компании',
+	user: 'Уточнение пользователя',
+	template: 'Правило',
+	profile: 'Профиль показа',
+	calc: 'Расчёт',
+}
+
+const mapClaim = ({ source_ids, chain, ...claim }: ImpactClaim) => ({
+	...claim,
+	sourceIds: source_ids ?? [],
+	chain: chain?.map(link => ({ text: link.text, sourceIds: link.source_ids })),
+})
+
+function mapHighlight({ card, article, display, highlight, rank }: ImpactFeedItem): HighlightItem | null {
 	if (!card) return null
-	const text = (claims: { text: string }[]) => claims.map(claim => claim.text)
-	const details = {
-		whatHappened: card.what_happened,
-		whyImportant: text(card.why_important),
-		consequences: text(card.consequences),
-		actions: text(card.actions),
-		bankView: card.bank_view,
-		hypotheses: text(card.hypotheses),
+	const roleView = highlight?.roleView
+	const claims = Object.fromEntries((Object.keys(CLAIM_BLOCK_LABELS) as ClaimBlock[]).map(block => [
+		block, highlight?.details?.claims?.[block] ?? card[block].map(mapClaim),
+	])) as CardClaims
+	const hypotheses = Object.values(claims).flat().filter(claim => claim.kind === 'hypothesis')
+	for (const block of Object.keys(claims) as ClaimBlock[]) {
+		if (block !== 'hypotheses') claims[block] = claims[block].filter(claim => claim.kind !== 'hypothesis')
 	}
+	claims.hypotheses = Array.from(new Set([...claims.hypotheses, ...hypotheses]))
+	const related = new Map([...(display.sameEvent ?? []), ...(highlight?.sameEvent ?? [])]
+		.map(item => [item.id.replaceAll('-', ''), item]))
+	related.delete(article.news_id.replaceAll('-', ''))
+	const citations = new Map(highlight?.details?.citations?.map(citation => [citation.id, citation]))
 	return {
-		...details,
 		id: card.card_id,
 		revision: card.revision,
 		contextVersion: card.context_version,
@@ -26,31 +45,32 @@ function mapHighlight({ card, article, highlight, rank }: ImpactFeedItem): Highl
 		url: article.url ?? '',
 		source: article.source,
 		publishedAt: formatDateTime(highlight?.publishedAt ?? article.published_at),
-		summary: highlight?.summary || details.whyImportant.join(' ') || article.summary,
+		summary: claims.consequences[0]?.text || claims.why_important.map(claim => claim.text).join(' ') || article.summary,
 		status: card.status,
 		rank: rank ?? undefined,
 		score: card.score,
 		level: card.level,
-		details,
-		eventSummary: highlight?.whatHappened || text(card.what_happened).join(' ') || article.title,
-		roleView: highlight?.roleView,
-		generatedBy: highlight?.generatedBy ?? card.ml_card?.generated_by,
+		claims,
+		eventSummary: claims.what_happened[0]?.text || article.title,
+		roleView: roleView && { title: roleView.title, forYou: roleView.forYou.map(mapClaim), actions: roleView.actions.map(mapClaim) },
+		notice: highlight?.notice ?? ((highlight?.generatedBy ?? card.ml_card?.generated_by) === 'rules'
+			? 'Карточка собрана без модели.' : undefined),
+		sameEvent: [...related.values()],
 		disclaimer: card.disclaimer,
 		companyFeatures: highlight?.details?.reasoningBasis?.companyFeatures ?? [],
-		impactClaims: { whyImportant: card.why_important, consequences: card.consequences },
-		citations: highlight?.details?.citations?.length ? highlight.details.citations :
-			Object.entries(card.sources).map(([id, source], index) => ({
-				id,
-				kind: source.kind,
-				label: `${source.kind === 'alfa' ? 'B' : 'N'}${index + 1}`,
-				title: source.title ?? source.doc ?? article.title,
-				url: source.url ?? null,
-				quote: source.text,
-				isBankAnalytics: source.kind === 'alfa',
-				publishedAt: source.published_at ?? undefined,
-				page: source.page,
-				lines: source.line_start && source.line_end ? [source.line_start, source.line_end] : undefined,
-			})),
+		citations: Object.entries(card.sources).map(([id, source], index) => citations.get(id) ?? ({
+			id,
+			kind: source.kind,
+			label: `Источник ${index + 1}`,
+			sourceName: SOURCE_NAMES[source.kind],
+			title: source.title ?? source.doc ?? article.title,
+			url: source.url ?? null,
+			quote: source.text,
+			isBankAnalytics: source.kind === 'alfa',
+			publishedAt: source.published_at ?? undefined,
+			page: source.page,
+			lines: source.line_start && source.line_end ? [source.line_start, source.line_end] : undefined,
+		})),
 	}
 }
 

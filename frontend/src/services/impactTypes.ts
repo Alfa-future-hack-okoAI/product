@@ -1,8 +1,9 @@
 import type { ImpactStatus, SameEventItem } from '@/types/news'
-import type { CardClaim, CardCitation } from '@/types/analytics'
+import type { CardClaim, CardCitation, CardClaims, ChainLink } from '@/types/analytics'
 
-interface Claim extends CardClaim {
-	quote?: string | null
+export interface ImpactClaim extends Omit<CardClaim, 'sourceIds' | 'chain'> {
+	source_ids?: string[]
+	chain?: (Omit<ChainLink, 'sourceIds'> & { source_ids: string[] })[]
 }
 
 export interface ImpactCard {
@@ -13,12 +14,12 @@ export interface ImpactCard {
 	score: number
 	level: string
 	disclaimer?: string
-	what_happened: Claim[]
-	why_important: Claim[]
-	consequences: Claim[]
-	actions: Claim[]
-	bank_view: Claim[]
-	hypotheses: Claim[]
+	what_happened: ImpactClaim[]
+	why_important: ImpactClaim[]
+	consequences: ImpactClaim[]
+	actions: ImpactClaim[]
+	bank_view: ImpactClaim[]
+	hypotheses: ImpactClaim[]
 	sources: Record<string, {
 		kind: string
 		title?: string
@@ -41,6 +42,7 @@ export interface ImpactFeedItem {
 		published_at: string | null
 		url: string | null
 		summary: string
+		parse_note?: string | null
 	}
 	card: ImpactCard | null
 	status: ImpactStatus
@@ -54,14 +56,15 @@ export interface ImpactFeedItem {
 		imageUrl?: string | null
 		sourceLogo?: string | null
 		sameEvent?: SameEventItem[]
+		notice?: string | null
 	}
 	highlight: {
 		publishedAt?: string
-		whatHappened?: string
-		summary?: string
 		generatedBy?: 'llm' | 'rules'
-		roleView?: { title: string; forYou: Claim[]; actions: Claim[] } | null
-		details?: { citations?: CardCitation[]; reasoningBasis?: { companyFeatures?: string[] } }
+		notice?: string | null
+		sameEvent?: SameEventItem[]
+		roleView?: { title: string; forYou: ImpactClaim[]; actions: ImpactClaim[] } | null
+		details?: { citations?: CardCitation[]; claims?: Partial<CardClaims>; reasoningBasis?: { companyFeatures?: string[] } }
 	} | null
 }
 

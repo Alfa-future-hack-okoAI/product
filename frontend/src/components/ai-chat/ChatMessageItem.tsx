@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import type { AiSourceCitation, ChatMessage } from '@/types/ai'
 import { TypewriterText } from './TypewriterText'
 import { SourceBadge } from './SourceBadge'
+import { CardChangesNotice } from './CardChangesNotice'
 import { cn } from '@/lib/utils'
 
 interface ChatMessageItemProps {
@@ -120,6 +121,8 @@ export const ChatMessageItem = ({
 					</span>
 				)}
 			</p>
+
+			{!message.isStreaming && message.changes && <CardChangesNotice changes={message.changes} />}
 
 			{/* Вопросы, с которых можно продолжить, — одним нажатием */}
 			{!message.isStreaming &&

@@ -8,7 +8,7 @@ import {
 	fetchAiDigest,
 	fetchAnalyticsReport,
 } from '@/services/aiService'
-import { chatCitations, fetchChatHistory, sendChatMessage, syncChatChanges, type ChatCard } from '@/services/chatService'
+import { chatCitations, fetchChatHistory, fetchCurrentChatCard, sendChatMessage, syncChatChanges, type ChatCard } from '@/services/chatService'
 import { getSavedActiveCompanyId, isSavedCompanyAddedByInn } from '@/services/profileService'
 import { AiDigestBlock } from '@/components/ai-chat/AiDigestBlock'
 import { ChatMessageItem } from '@/components/ai-chat/ChatMessageItem'
@@ -95,9 +95,11 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 		])
 
 	// ответ ИИ на уже показанный вопрос: состояние меняется только после ответа сети
-	const answer = async (text: string) => {
+	const answer = async (text: string, priorMessages: ChatMessage[]) => {
 		try {
-			const reply = await sendChatMessage(companyId, text, card.current)
+			const history = priorMessages.filter(message => !/^(error|unknown)_/.test(message.id) &&
+				(message.id !== 'initial_user_msg' || contextFeedItemId || fromAnalytics))
+			const reply = await sendChatMessage(companyId, text, history, card.current, contextFeedItemId)
 			setMessages(prev => [
 				...prev,
 				{
@@ -106,6 +108,7 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 					content: reply.content,
 					citations: chatCitations(reply.citations),
 					trace: reply.trace,
+					changes: reply.changes,
 					isStreaming: true,
 				},
 			])
@@ -128,7 +131,7 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 			{ id: `user_${Date.now()}`, role: 'user', content: text },
 		])
 		setIsGenerating(true)
-		answer(text)
+		void answer(text, messages)
 	}
 
 	// При повторном открытии новости используем сохранённый ответ Insight.
@@ -137,23 +140,28 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 		let cancelled = false
 		void fetchChatHistory(companyId).then(async turns => {
 			if (cancelled) return
+			if (card.current && turns.some(turn => turn.card_id === cardId && turn.response?.changes?.rebuilt)) {
+				const current = await fetchCurrentChatCard(card.current.id).catch(() => undefined)
+				if (cancelled) return
+				if (current) card.current = current
+			}
 			const history: ChatMessage[] = []
 			for (const turn of turns) {
 				history.push({ id: `turn_${turn.sequence}`, role: 'user', content: turn.message })
 				if (turn.response) history.push({ id: turn.response.replyId, role: 'assistant', content: turn.response.content,
-					citations: chatCitations(turn.response.citations), trace: turn.response.trace })
+					citations: chatCitations(turn.response.citations), trace: turn.response.trace, changes: turn.response.changes })
 				else if (turn.status === 'outcome_unknown') history.push({ id: `unknown_${turn.sequence}`, role: 'assistant',
 					content: 'Исход запроса неизвестен.' })
 			}
 			if (contextFeedItemId) {
 				const asked = turns.some(turn => turn.message === newsQuestion && (turn.card_id ?? null) === cardId)
-				setMessages(prev => asked ? history : [...prev, ...history])
-				if (!asked) await answer(newsQuestion)
+				setMessages(prev => asked ? history : [...history, ...prev])
+				if (!asked) await answer(newsQuestion, history)
 			} else if (fromAnalytics) {
 				const report = await fetchAnalyticsReport(companyId, period, requestId)
-				if (!cancelled) setMessages(prev => [...prev, {
+				if (!cancelled) setMessages(prev => [...history, ...prev, {
 					id: 'analytics_report', role: 'assistant', ...report, isStreaming: true,
-				}, ...history])
+				}])
 			} else {
 				const freshDigest = await fetchAiDigest(companyId)
 				if (!cancelled) {
