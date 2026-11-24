@@ -1,4 +1,5 @@
 import type { AiSourceCitation } from './ai'
+import type { SameEventItem } from './news'
 
 export interface CardCitation extends AiSourceCitation {
 	kind: string
@@ -6,10 +7,31 @@ export interface CardCitation extends AiSourceCitation {
 	lines?: [number, number] | null
 }
 
+export interface ChainLink {
+	text: string
+	sourceIds: string[]
+}
+
 export interface CardClaim {
 	text: string
 	kind: 'fact' | 'bank' | 'ai' | 'hypothesis'
+	quote?: string | null
+	grounded?: boolean | null
+	sourceIds: string[]
+	chain?: ChainLink[]
 }
+
+export const CLAIM_BLOCK_LABELS = {
+	what_happened: 'Что произошло',
+	why_important: 'Почему важно',
+	consequences: 'Последствия',
+	actions: 'Что сделать',
+	bank_view: 'Позиция Альфа-Банка',
+	hypotheses: 'Гипотезы',
+}
+
+export type ClaimBlock = keyof typeof CLAIM_BLOCK_LABELS
+export type CardClaims = Record<ClaimBlock, CardClaim[]>
 
 export type FilterStatus = 'all' | 'high_risk' | 'opportunity' | 'unaccounted'
 export type ImpactStatus =
@@ -18,22 +40,6 @@ export type ImpactStatus =
 	| 'opportunity'
 	| 'unaccounted'
 	| 'not_analyzed'
-// Элемент с текстом и цитатой (для what_happened и bank_view)
-export interface FactQuoteItem {
-	text: string
-	quote?: string | null
-}
-
-// Детальное наполнение карточки из объекта card
-export interface HighlightCardDetails {
-	whatHappened: FactQuoteItem[] // text + quote
-	whyImportant: string[] // массив text
-	consequences: string[] // массив text
-	actions: string[] // массив text
-	bankView: FactQuoteItem[] // text + quote
-	hypotheses: string[] // массив text
-}
-
 // Карточка в разделе "Самое важное" (свернутый + развернутый вид)
 export interface HighlightItem {
 	id: string
@@ -47,24 +53,16 @@ export interface HighlightItem {
 	rank?: number
 	score?: number
 	level?: string
-	details: HighlightCardDetails
+	claims: CardClaims
 	revision: number
 	contextVersion: string
 	eventSummary: string
-	roleView?: { title: string; forYou: FactQuoteItem[]; actions: FactQuoteItem[] } | null
-	generatedBy?: 'llm' | 'rules'
+	roleView?: { title: string; forYou: CardClaim[]; actions: CardClaim[] } | null
+	notice?: string
+	sameEvent?: SameEventItem[]
 	citations: CardCitation[]
 	companyFeatures: string[]
 	disclaimer?: string
-	impactClaims: { whyImportant: CardClaim[]; consequences: CardClaim[] }
-
-	// Дублирующие плоские поля на случай, если HighlightCard.tsx обращается к ним напрямую:
-	whatHappened: FactQuoteItem[]
-	whyImportant: string[]
-	consequences: string[]
-	actions: string[]
-	bankView: FactQuoteItem[]
-	hypotheses: string[]
 }
 
 // Итоговый ответ для страницы AnalyticsSummaryPage

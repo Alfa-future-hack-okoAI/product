@@ -16,13 +16,14 @@ export interface NewsFeedItem {
 	sourceLogo?: string
 	publishedAt: string
 	status: ImpactStatus
-	rank?: number
+	rank?: number // 1–10
 	rankRaw?: number
 	imageUrl?: string
 	cardId?: string
 	cardRevision?: number
 	contextVersion?: string
 	pinned?: boolean
+	notice?: string
 	sameEvent?: SameEventItem[]
 	analysisId?: string
 }

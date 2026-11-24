@@ -1,7 +1,7 @@
 import { isAxiosError } from 'axios'
 import { impactClient, insightClient } from './apiClient'
 import { ensureCompanyAnalysis, refreshPresentation } from './preparationService'
-import type { AiChatReplyResponse, AiSourceCitation } from '@/types/ai'
+import type { AiChatReplyResponse, AiSourceCitation, ChatMessage } from '@/types/ai'
 import type { ImpactCard } from './impactTypes'
 
 interface ChatReply extends AiChatReplyResponse {
@@ -56,13 +56,19 @@ export const fetchChatHistory = async (companyId: string): Promise<Turn[]> => {
 export const sendChatMessage = async (
 	companyId: string,
 	message: string,
+	history: Pick<ChatMessage, 'role' | 'content'>[],
 	card?: ChatCard,
+	contextFeedItemId?: string,
 ): Promise<ChatReply> => {
 	await ensureCompanyAnalysis(companyId, { resumeOnly: true })
 	const storageKey = conversationKey(companyId)
 	const body = {
 		company_id: companyId,
 		message,
+		history: history.slice(-20).map(({ role, content }) => ({
+			role, content: Array.from(content).slice(0, 4000).join(''),
+		})),
+		context_feed_item_id: contextFeedItemId,
 		conversation_id: localStorage.getItem(storageKey) ?? undefined,
 		card_id: card?.id,
 		revision: card?.revision,
@@ -98,12 +104,17 @@ export function chatCitations(citations: AiSourceCitation[] = []): AiSourceCitat
 
 export async function syncChatChanges(companyId: string, reply: ChatReply, card?: ChatCard) {
 	if (reply.company) await ensureCompanyAnalysis(companyId, { force: true })
-	if (reply.company || (reply.profile || reply.card) && reply.presentation_sync !== 'synced') {
+	const rebuilt = reply.card && reply.changes?.rebuilt !== false
+	if (reply.company || (reply.profile || rebuilt) && reply.presentation_sync !== 'synced') {
 		await refreshPresentation(companyId)
 	}
-	if (!card || (!reply.card && !reply.company)) return card
+	if (!card || (!rebuilt && !reply.company)) return card
+	return fetchCurrentChatCard(card.id)
+}
+
+export async function fetchCurrentChatCard(cardId: string): Promise<ChatCard> {
 	const { data } = await impactClient.get<Pick<ImpactCard, 'revision' | 'context_version'>>(
-		`/cards/${encodeURIComponent(card.id)}`,
+		`/cards/${encodeURIComponent(cardId)}`,
 	)
-	return { id: card.id, revision: data.revision, contextVersion: data.context_version }
+	return { id: cardId, revision: data.revision, contextVersion: data.context_version }
 }

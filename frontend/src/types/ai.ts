@@ -32,12 +32,22 @@ export interface AiTraceInfo {
 	companyFactorsUsed: string[]
 }
 
+export interface CardChanges {
+	from_version: number
+	to_version: number
+	rebuilt: boolean
+	status?: { was: string; now: string }
+	channels: { template: string; channel: string; was: string | null; now: string | null }[]
+	blocks: Partial<Record<import('./analytics').ClaimBlock, { added: string[]; removed: string[] }>>
+}
+
 export interface AiChatReplyResponse {
 	replyId: string
 	createdAt: string
 	content: string
 	citations: AiSourceCitation[]
 	trace: AiTraceInfo
+	changes?: CardChanges
 }
 
 export interface ChatMessage {
@@ -46,6 +56,7 @@ export interface ChatMessage {
 	content: string
 	citations?: AiSourceCitation[]
 	trace?: AiTraceInfo
+	changes?: CardChanges
 	isStreaming?: boolean
 	suggestions?: string[] // вопросы, которые можно задать одним нажатием
 }

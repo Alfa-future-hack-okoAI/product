@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ChevronDown, ArrowUpRight } from 'feather-icons-react'
 import { Link } from 'react-router-dom'
-import type { HighlightItem, ImpactStatus } from '@/types/analytics'
+import { CLAIM_BLOCK_LABELS, type ClaimBlock, type HighlightItem, type ImpactStatus } from '@/types/analytics'
+import { SameEventSources } from '@/components/news/SameEventSources'
 import { cn } from '@/lib/utils'
 import { CardFeedback } from './CardFeedback'
 import { CardEvidence } from './CardEvidence'
@@ -25,23 +26,13 @@ export const HighlightCard = ({ item }: HighlightCardProps) => {
 	const [isExpanded, setIsExpanded] = useState(false)
 	const badge = STATUS_MAP[item.status] ?? STATUS_MAP.high_risk
 
-	const details = item.details
 	const roleView = item.roleView
-	const hasDetails = Boolean(
-		details &&
-		(details.whatHappened?.length > 0 ||
-			details.whyImportant?.length > 0 ||
-			details.consequences?.length > 0 ||
-			details.actions?.length > 0 ||
-			details.bankView?.length > 0 ||
-			details.hypotheses?.length > 0 ||
-			roleView?.forYou.length ||
-			roleView?.actions.length ||
-			item.generatedBy === 'rules'),
-	)
+	const blocks = (Object.keys(CLAIM_BLOCK_LABELS) as ClaimBlock[]).filter(block => item.claims[block].length)
+	const hasDetails = Boolean(blocks.length || roleView?.forYou.length || roleView?.actions.length || item.citations.length)
 
 	return (
 		<motion.div className='highlight-card'>
+			{item.notice && <p className='mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900'>{item.notice}</p>}
 			{/* Верхняя строка: бейдж статуса + дата */}
 			<div className='flex items-center justify-between gap-2 mb-3'>
 				<span className={cn('badge-base', badge.className)}>{badge.label}</span>
@@ -71,8 +62,8 @@ export const HighlightCard = ({ item }: HighlightCardProps) => {
 			<p className='text-sm text-[#222224]/90 leading-relaxed'>
 				{item.summary}
 			</p>
-			{/* Раскрывающийся блок с детальной аналитикой из объекта card */}
-			{hasDetails && details && (
+			<SameEventSources sources={item.sameEvent} />
+			{hasDetails && (
 				<>
 					<AnimatePresence initial={false}>
 						{isExpanded && (
@@ -85,109 +76,24 @@ export const HighlightCard = ({ item }: HighlightCardProps) => {
 								className='overflow-hidden'
 							>
 								<div className='pt-4 mt-4 border-t border-neutral-200/80 flex flex-col gap-3'>
-									{item.generatedBy === 'rules' && (
-										<div>
-											<span className='badge-base bg-[#EFEFEF] border-none text-[#6C6C6C] text-xs'>без модели</span>
-										</div>
-									)}
 									{roleView && roleView.forYou.length > 0 && (
 										<div className='detail-box'>
 											<h4 className='font-semibold text-base mb-1.5'>Для вас ({roleView.title})</h4>
-											<div className='space-y-1.5 text-sm leading-relaxed'>
-												{roleView.forYou.map((claim, index) => <p key={index}>{claim.text}</p>)}
-											</div>
+											<ClaimList claims={roleView.forYou} citations={item.citations} />
 										</div>
 									)}
-									{/* 1. Что случилось (text + quote) */}
-									{details.whatHappened?.length > 0 && (
+									{blocks.map(block => (
+										<div key={block} className={block === 'bank_view' ? 'detail-box-alfa' : 'detail-box'}>
+											<h4 className='font-semibold text-base mb-1.5'>
+												{block === 'why_important' && item.status === 'unaccounted' ? 'Почему не учтено' : CLAIM_BLOCK_LABELS[block]}
+											</h4>
+											<ClaimList claims={item.claims[block]} citations={item.citations} />
+										</div>
+									))}
+									{roleView && roleView.actions.length > 0 && (
 										<div className='detail-box'>
-											<h4 className='font-semibold text-base mb-1.5'>
-												что случилось
-											</h4>
-											<div className='space-y-2.5 text-sm leading-relaxed'>
-												{details.whatHappened.map((entry, idx) => (
-													<div key={idx} className='space-y-1'>
-														<p>{entry.text}</p>
-														{entry.quote && (
-															<blockquote className='pl-3 border-l-2 border-neutral-300 text-xs text-neutral-500 italic'>
-																«{entry.quote}»
-															</blockquote>
-														)}
-													</div>
-												))}
-											</div>
-										</div>
-									)}
-
-									{/* 2. Почему важно (массив text) */}
-									{details.whyImportant?.length > 0 && (
-										<div className='detail-box'>
-											<h4 className='font-semibold text-base mb-1.5'>
-												{badge?.label === 'высокий риск' ||
-												badge?.label === 'возможность'
-													? 'почему важно'
-													: 'почему не учтено'}
-											</h4>
-											<ClaimList claims={item.impactClaims.whyImportant} />
-										</div>
-									)}
-
-									{/* 3. Последствия (массив text) */}
-									{details.consequences?.length > 0 && (
-										<div className='detail-box'>
-											<h4 className='font-semibold text-base mb-1.5'>
-												последствия
-											</h4>
-											<ClaimList claims={item.impactClaims.consequences} />
-										</div>
-									)}
-
-									{/* 4. Что сделать (actions — массив text) */}
-									{(details.actions.length > 0 || Boolean(item.roleView?.actions.length)) && (
-										<div className='detail-box'>
-											<h4 className='font-semibold text-base mb-1.5'>
-												что сделать
-											</h4>
-											<ul className='list-disc pl-5 space-y-1 text-sm leading-relaxed'>
-												{(item.roleView?.actions.length ? item.roleView.actions.map(claim => claim.text) : details.actions).map((action, idx) => (
-													<li key={idx}>{action}</li>
-												))}
-											</ul>
-										</div>
-									)}
-
-									{/* 5. Позиция Альфа-Банка (bank_view: text + quote) */}
-									{details.bankView?.length > 0 && (
-										<div className='detail-box-alfa'>
-											<h4 className='font-semibold text-base mb-1.5'>
-												позиция альфа-банка
-											</h4>
-											<div className='space-y-2.5 text-sm leading-relaxed'>
-												{details.bankView.map((entry, idx) => (
-													<div key={idx} className='space-y-1'>
-														<p>{entry.text}</p>
-														{entry.quote && (
-															<blockquote className='pl-3 border-l-2 border-[#EF3124]/40 text-xs text-[#222224]/70 italic'>
-																«{entry.quote}»
-															</blockquote>
-														)}
-													</div>
-												))}
-											</div>
-										</div>
-									)}
-
-									{/* 6. Гипотезы, не подтверждённые источником (hypotheses — массив text) */}
-									{details.hypotheses?.length > 0 && (
-										<div className='detail-box'>
-											<h4 className='font-semibold text-base mb-1.5'>
-												гипотезы, не подтверждённые источником
-											</h4>
-											<ul className='list-disc pl-5 space-y-1 text-sm leading-relaxed'>
-												{details.hypotheses.map((hyp, idx) => (
-													<li key={idx}>{hyp}</li>
-												))}
-											</ul>
+											<h4 className='font-semibold text-base mb-1.5'>Рекомендации для вашей роли</h4>
+											<ClaimList claims={roleView.actions} citations={item.citations} />
 										</div>
 									)}
 									<CardEvidence companyFeatures={item.companyFeatures} citations={item.citations} />

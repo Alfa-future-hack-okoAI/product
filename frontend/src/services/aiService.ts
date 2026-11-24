@@ -4,7 +4,7 @@ import type { HighlightItem } from '@/types/analytics'
 import type { TimePeriod } from '@/types/news'
 
 const forReader = (item: HighlightItem) => item.roleView?.forYou[0]?.text || item.summary
-const nextStep = (item: HighlightItem) => item.roleView?.actions[0]?.text || item.details.actions[0]
+const nextStep = (item: HighlightItem) => item.roleView?.actions[0]?.text || item.claims.actions[0]?.text
 
 const EMPTY_DIGEST: AiDigestResponse = {
 	messageId: 'digest_empty',
