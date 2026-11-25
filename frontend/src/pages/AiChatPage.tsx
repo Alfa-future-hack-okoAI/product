@@ -223,7 +223,7 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 								<HoverCardTrigger asChild>
 									<button
 										type='button'
-										className='p-1.5 -ml-1.5 rounded-full cursor-pointer text-[#222224] hover:bg-neutral-100 transition-colors cursor-default'
+									className='p-1.5 mb-1 -ml-1.5 rounded-full text-[#222224] hover:bg-neutral-100 transition-colors cursor-default'
 										aria-label='Меню чата: функционал в разработке'
 									>
 										<Menu className='w-5 h-5' />

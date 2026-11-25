@@ -1,11 +1,14 @@
 import { formatDateTime } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import type { SameEventItem } from '@/types/news'
 
-export function SameEventSources({ sources }: { sources?: SameEventItem[] }) {
+export function SameEventSources({ sources, compact = false }: { sources?: SameEventItem[]; compact?: boolean }) {
 	if (!sources?.length) return null
 	return (
-		<details className='mt-2 text-xs text-neutral-600'>
-			<summary className='cursor-pointer'>Другие публикации об этом событии ({sources.length})</summary>
+		<details className={cn('min-w-0 text-xs', compact ? 'text-neutral-500' : 'mt-2 text-neutral-600')}>
+			<summary className='cursor-pointer'>
+				{compact ? `ещё ${sources.length} публ. о том же событии` : `Другие публикации об этом событии (${sources.length})`}
+			</summary>
 			<ul className='mt-2 space-y-1.5 pl-4 list-disc'>
 				{sources.map(source => (
 					<li key={source.id}>

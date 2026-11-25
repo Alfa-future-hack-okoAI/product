@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 
 interface MetricPillProps {
 	icon?: ReactNode
-	title: string
+	title: ReactNode
 	tooltip: string
 	value: ReactNode
 	className?: string

@@ -216,10 +216,10 @@ export const NewsFeedPage = () => {
 									<img
 										src={okoLogoAi}
 										alt=''
-										className='w-3.5 h-3.5 object-contain shrink-0'
+										className='w-3.5 h-3.5 mb-1 object-contain shrink-0'
 									/>
 									<span className='bg-oko-gradient bg-clip-text text-transparent font-medium leading-normal'>
-										отчет за период
+										Отчет за период
 									</span>
 								</button>
 							</div>
