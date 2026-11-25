@@ -33,7 +33,7 @@ export function CardChangesNotice({ changes }: { changes: CardChanges }) {
 				if (!diff) return null
 				return (
 					<div key={block}>
-						<h4 className='font-medium'>{CLAIM_BLOCK_LABELS[block]}</h4>
+						<h4 className='text-[1.125rem] font-medium'>{CLAIM_BLOCK_LABELS[block]}</h4>
 						<ul className='mt-1 space-y-1'>
 							{diff.added.map((text, index) => (
 								<li key={`added-${index}`}><span className='font-medium text-green-800'>Добавлено</span> · {text}</li>
