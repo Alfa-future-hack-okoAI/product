@@ -46,8 +46,8 @@ export const ExtraMetricsSection = ({
 					<>
 						<MetricPill
 							icon={<Briefcase className='w-4 h-4 text-[#222224]' />}
-							title='Форма собственности'
-							className='md:col-span-7'
+							title='Форма с-ти'
+							className='md:col-span-6'
 							tooltip='Организационно-правовая форма собственности по данным ОКФС'
 							value={s.okfsName}
 							valueClassName='metric-value'
@@ -55,14 +55,21 @@ export const ExtraMetricsSection = ({
 						<MetricPill
 							icon={<Activity className='w-4 h-4 text-[#222224]' />}
 							title='Динамика'
-							className='md:col-span-5'
+							className='md:col-span-6'
 							tooltip='Оценка стадии развития компании'
 							value={s.ecoMarkLabel}
 							valueClassName='metric-value'
 						/>
 						<MetricPill
 							icon={<RefreshCw className='w-4 h-4 text-[#222224]' />}
-							title='Выручка группы компаний'
+							title={
+								<>
+									<span className='md:hidden'>Выручка ГК</span>
+									<span className='hidden md:inline'>
+										Выручка группы компаний
+									</span>
+								</>
+							}
 							className='md:col-span-7'
 							tooltip='Совокупная выручка связанной группы компаний из ML-контекста'
 							value={formatCurrency(s.groupRevenue)}

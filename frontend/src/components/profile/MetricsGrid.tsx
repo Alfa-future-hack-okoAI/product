@@ -298,8 +298,8 @@ export const MetricsGrid = ({ metrics, vulnerabilities }: MetricsGridProps) => {
 				>
 					<span>
 						{showExtraMetrics
-							? 'скрыть дополнительные метрики'
-							: 'показать дополнительные метрики'}
+							? 'Скрыть дополнительные метрики'
+							: 'Показать дополнительные метрики'}
 					</span>
 					<motion.span
 						animate={{ rotate: showExtraMetrics ? 180 : 0 }}

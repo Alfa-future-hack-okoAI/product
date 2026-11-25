@@ -1,6 +1,6 @@
 import type { AiDigestResponse } from '@/types/ai'
 import { TypewriterText } from './TypewriterText'
-import { SourceBadge } from './SourceBadge'
+import { SourceBadgeGroup } from './SourceBadge'
 
 interface AiDigestBlockProps {
 	digest: AiDigestResponse
@@ -27,9 +27,7 @@ export const AiDigestBlock = ({ digest }: AiDigestBlockProps) => {
 						{digest.triggers.map(trig => (
 							<li key={trig.id}>
 								<span>{trig.text} </span>
-								{trig.sources.map(src => (
-									<SourceBadge key={src.id} source={src} />
-								))}
+								<SourceBadgeGroup sources={trig.sources} />
 							</li>
 						))}
 					</ul>

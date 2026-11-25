@@ -47,9 +47,20 @@ const getSourceInitial = (source: string) => {
 		return 'ЦБ'
 	}
 	if (s.includes('INTERFAX') || s.includes('ИНТЕРФАКС')) {
-		return 'I'
+		return 'И'
 	}
 	return s.charAt(0) || 'N'
+}
+
+const getSourceName = (source: string) => {
+	const name = (source || '').toUpperCase()
+	if (name.includes('CBR') || name.includes('ЦБ') || name.includes('БАНК РОССИИ')) {
+		return 'Банк России'
+	}
+	if (name.includes('INTERFAX') || name.includes('ИНТЕРФАКС')) {
+		return 'Интерфакс'
+	}
+	return source
 }
 
 interface NewsFeedCardProps {
@@ -126,10 +137,7 @@ export const NewsFeedCard = ({
 					rel='noopener noreferrer'
 					className='no-underline group inline-flex items-baseline gap-1 text-[#222224] hover:text-[#EF3124] transition-colors'
 				>
-					<h3 className='text-[16px] font-semibold'>
-						{item.title}
-						<ArrowUpRight className='arrow-icon-txt mb-2' />
-					</h3>
+					<h3 className='text-[16px] font-semibold'>{item.title}</h3>
 				</a>
 
 				{/* Нижняя информационная строка: СМИ, время, статус, ранг */}
@@ -145,7 +153,7 @@ export const NewsFeedCard = ({
 						) : (
 							<span
 								className={cn(
-									'w-4 h-4 rounded-full inline-flex items-center justify-center text-[8px] font-bold',
+									'w-4 h-4 rounded-full inline-flex items-center justify-center text-[8px] leading-none font-bold',
 									getSourceBadgeColor(item.source),
 								)}
 							>
@@ -153,41 +161,46 @@ export const NewsFeedCard = ({
 							</span>
 						)}
 						<span className='tracking-tight text-[12px] uppercase -mb-0.5'>
-							{item.source}
+							{getSourceName(item.source)}
 						</span>
 					</div>
 
-					<span className='text-neutral-300'>•</span>
-
 					{/* Дата и время */}
-					<span className='text-[#797979] text-[12px] font-semibold -mb-0.5 tabular-nums'>
-						{item.publishedAt}
+					<span className='inline-flex items-center gap-2'>
+						<span className='text-neutral-300' aria-hidden='true'>•</span>
+						<span className='text-[#797979] text-xs font-normal -mb-0.5 tabular-nums'>
+							{item.publishedAt}
+						</span>
 					</span>
 
-					<span className='text-neutral-300'>•</span>
-
 					{/* Плашка статуса */}
-					<span
-						className={cn('badge-base text-[12px] py-0 px-2', badge.className)}
-					>
-						{badge.label}
+					<span className='inline-flex items-center gap-2'>
+						<span className='text-neutral-300' aria-hidden='true'>•</span>
+						<span className={cn('badge-base font-normal text-xs py-0 px-2', badge.className)}>
+							{badge.label}
+						</span>
 					</span>
 
 					{/* Кружок ранга (от 1 до 10) */}
 					{typeof item.rank === 'number' && (
-						<>
-							<span className='text-neutral-300'>•</span>
+						<span className='inline-flex items-center gap-2'>
+							<span className='text-neutral-300' aria-hidden='true'>•</span>
 							<span
 								title={`Важность: ${item.rank} из 10`}
 								className={cn('rank-circle', getRankCircleClass(item.rank))}
 							>
 								{item.rank}
 							</span>
-						</>
+						</span>
+					)}
+					{Boolean(item.sameEvent?.length) && (
+						<div className='inline-flex min-w-0 items-baseline gap-2'>
+							<span className='text-neutral-300' aria-hidden='true'>•</span>
+							<SameEventSources sources={item.sameEvent} compact />
+						</div>
 					)}
 					{item.pinned && <span className='badge-base badge-unaccounted-amber'>важное</span>}
 				</div>
-				<SameEventSources sources={item.sameEvent} />
 			</div>
 
 			{/* Правая колонка: Меню (сверху) + Кнопка "ai ↗" (снизу) */}
@@ -205,7 +218,7 @@ export const NewsFeedCard = ({
 					</button>
 
 					{menuOpen && (
-						<div className='absolute right-0 top-7 z-20 w-44 rounded-xl bg-white shadow-lg border border-neutral-200/80 py-1 text-xs text-[#222224]'>
+						<div className='absolute overflow-hidden left-0 sm:left-auto sm:right-0 top-7 z-20 w-44 rounded-xl bg-white shadow-lg border border-neutral-200/80 text-xs text-[#222224]'>
 							<button
 								type='button'
 								onClick={() => { setMenuOpen(false); onAction('hide') }}
@@ -231,10 +244,10 @@ export const NewsFeedCard = ({
 					className='btn-ai-mini'
 					title='Подготовить резюме по этой новости с ИИ'
 				>
-					<span className='flex flex-row bg-oko-gradient bg-clip-text text-transparent'>
-						ai
+					<span className='flex flex-row bg-oko-gradient bg-clip-text text-[12px] text-transparent'>
+						AI
 					</span>
-					<ArrowUpRight className='w-3 h-3 text-[#900013]' />
+					<ArrowUpRight className='w-3 h-3 mb-[1.4px] text-[#900013]' />
 				</button>
 			</div>
 		</motion.article>

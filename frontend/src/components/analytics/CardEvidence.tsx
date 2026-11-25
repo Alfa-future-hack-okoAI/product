@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { ChevronDown } from 'feather-icons-react'
+import { motion } from 'framer-motion'
 import type { CardCitation } from '@/types/analytics'
 import { cn } from '@/lib/utils'
 
@@ -38,12 +40,19 @@ export const CardEvidence = ({
 		<div className='detail-box'>
 			<button
 				type='button'
+				aria-expanded={open}
 				onClick={() => setOpen(p => !p)}
 				className='w-full text-left font-semibold text-base cursor-pointer'
 			>
-				на чём основано {open ? '▴' : '▾'}
-				<span className='ml-2 text-xs font-normal text-neutral-500'>
-					{citations.length} фрагм. источников
+				<span className='flex flex-wrap items-center gap-2'>
+					На чём основано
+					<motion.span aria-hidden='true' animate={{ rotate: open ? 180 : 0 }}
+						transition={{ duration: 0.25 }} className='inline-flex items-center'>
+						<ChevronDown className='w-3 h-3' />
+					</motion.span>
+					<span className='ml-2 text-xs font-normal text-neutral-500'>
+						{citations.length} фрагм. источников
+					</span>
 				</span>
 			</button>
 			{open && (

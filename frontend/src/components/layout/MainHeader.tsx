@@ -41,21 +41,18 @@ export const MainHeader = () => {
 	}, [isOpen])
 	return (
 		<header className='relative w-full z-50 flex items-center justify-between py-6 px-2'>
-			<div className='logo-title'>
-				<span>АЛЬФА</span>
-				<div className='logo-title-group'>
-					<span>ОКО</span>
-					<img src={okoLogo} alt='oko_logo' className='logo-icon' />
-				</div>
+			<div className='logo-title main-logo-title'>
+				<span>АЛЬФА ОКО</span>
+				<img src={okoLogo} alt='oko_logo' className='logo-icon' />
 			</div>
 			{/* Десктопное меню */}
-			<nav className='hidden md:flex items-center gap-2'>
+			<nav className='hidden sm:flex items-center gap-1 md:gap-2'>
 				{NAV_ITEMS.map(item => (
 					<NavLink
 						key={item.to}
 						to={item.to}
 						className={({ isActive }) =>
-							cn('nav-pill', isActive ? 'nav-pill-active' : 'nav-pill-inactive')
+							cn('nav-pill sm:max-md:gap-1 sm:max-md:px-1.5 sm:max-md:text-sm', isActive ? 'nav-pill-active' : 'nav-pill-inactive')
 						}
 					>
 						{item.icon}
@@ -67,7 +64,7 @@ export const MainHeader = () => {
 			<button
 				type='button'
 				onClick={() => setOpenPath(isOpen ? null : location.pathname)}
-				className='p-2 rounded-xl text-[#222224] hover:bg-neutral-100 transition-colors md:hidden cursor-pointer'
+				className='p-2 rounded-xl text-[#222224] hover:bg-neutral-100 transition-colors sm:hidden cursor-pointer'
 				aria-label='Меню'
 			>
 				{isOpen ? <X className='w-6 h-6' /> : <Menu className='w-6 h-6' />}
@@ -80,7 +77,7 @@ export const MainHeader = () => {
 						animate={{ opacity: 1, height: 'calc(100dvh - 100%)' }}
 						exit={{ opacity: 0, height: 0 }}
 						transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-						className='absolute top-full left-0 right-0 bg-[#F2F3F5] border-t border-neutral-200/60 px-1 py-2 flex flex-col justify-between overflow-y-auto md:hidden'
+						className='absolute top-full left-0 right-0 bg-[#F2F3F5] border-t border-neutral-200/60 px-1 py-2 flex flex-col justify-between overflow-y-auto sm:hidden'
 					>
 						<motion.div className='flex flex-col gap-2.5 bg-[#FBFBFB] border border-[#EFEFEF] rounded-3xl p-2'>
 							{NAV_ITEMS.map(item => (

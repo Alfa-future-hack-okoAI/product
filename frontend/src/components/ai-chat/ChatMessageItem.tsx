@@ -3,7 +3,7 @@ import { ChevronDown } from 'feather-icons-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import type { AiSourceCitation, ChatMessage } from '@/types/ai'
 import { TypewriterText } from './TypewriterText'
-import { SourceBadge } from './SourceBadge'
+import { SourceBadgeGroup } from './SourceBadge'
 import { CardChangesNotice } from './CardChangesNotice'
 import { cn } from '@/lib/utils'
 
@@ -14,22 +14,25 @@ interface ChatMessageItemProps {
 }
 
 const MARK = /\[([A-ZА-Я]{1,2}\d+)\]/g
+const MARK_GROUP = /\[[A-ZА-Я]{1,2}\d+\](?:[ \t,;]*\[[A-ZА-Я]{1,2}\d+\])*/g
 
-// Метки [B5], [N2] в тексте ответа заменяются бейджами источников на своём месте.
+// Соседние метки заменяются одной группой источников на своём месте.
 // Источники без метки в тексте — после ответа; переносы строк сохраняются.
 const withCitations = (text: string, citations: AiSourceCitation[] = []) => {
 	const byLabel = new Map(citations.map(c => [c.label, c]))
 	const used = new Set<string>()
 	const parts: ReactNode[] = []
 	let last = 0
-	for (const m of text.matchAll(MARK)) {
-		const cit = byLabel.get(m[1])
-		parts.push(text.slice(last, m.index))
-		last = (m.index ?? 0) + m[0].length
-		// метка без источника в ответе ни на что не ведёт — не показываем её
-		if (!cit) continue
-		parts.push(<SourceBadge key={`${m.index}-${cit.id}`} source={cit} />)
-		used.add(cit.id)
+	for (const group of text.matchAll(MARK_GROUP)) {
+		parts.push(text.slice(last, group.index))
+		last = group.index + group[0].length
+		const sources = [...group[0].matchAll(MARK)].flatMap(([, label]) => {
+			const source = byLabel.get(label)
+			if (!source) return []
+			used.add(source.id)
+			return [source]
+		})
+		if (sources.length) parts.push(<SourceBadgeGroup key={group.index} sources={sources} />)
 	}
 	parts.push(text.slice(last))
 	const rest = citations.filter(c => !used.has(c.id))
@@ -102,7 +105,7 @@ export const ChatMessageItem = ({
 			)}
 
 			{/* Основной текст ответа + ссылки на источники (пока печатается — простым текстом) */}
-			<p className='whitespace-pre-line'>
+			<p className='whitespace-pre-line leading-loose'>
 				{message.isStreaming ? (
 					<TypewriterText
 						text={message.content}
@@ -114,11 +117,7 @@ export const ChatMessageItem = ({
 				)}
 
 				{!message.isStreaming && rest.length > 0 && (
-					<span className='inline-flex flex-wrap items-center gap-1 ml-1'>
-						{rest.map(cit => (
-							<SourceBadge key={cit.id} source={cit} />
-						))}
-					</span>
+					<SourceBadgeGroup sources={rest} />
 				)}
 			</p>
 

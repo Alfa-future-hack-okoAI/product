@@ -259,7 +259,7 @@ dt{
 
 /* Мини-кнопка "ai ↗" в правом нижнем углу карточки */
 @utility btn-ai-mini {
-  @apply bg-oko-gradient relative inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold leading-none transition-all duration-200 hover:shadow-[0_0_12px_0_rgba(239,49,36,0.25)] cursor-pointer select-none;
+  @apply bg-oko-gradient relative inline-flex items-center px-1.5 py-0 rounded-full text-[11px] font-semibold leading-none transition-all duration-200 hover:shadow-[0_0_12px_0_rgba(239,49,36,0.25)] cursor-pointer select-none;
   border: 1px solid transparent;
   background: linear-gradient(#fff, #fff) padding-box, var(--background-image-oko-gradient, linear-gradient(90deg, #EF3124, #FF6B00)) border-box;
 }
@@ -321,7 +321,7 @@ dt{
 
 /* Плашка цитаты-источника в тексте ("Статья 1...") */
 @utility citation-pill {
-  @apply inline-flex items-center px-2.5 py-0.5 mx-1 rounded-full bg-[#F2F3F5] text-[#222224] text-xs font-medium leading-4 hover:bg-neutral-200/80 transition-colors cursor-pointer no-underline align-baseline;
+  @apply inline-flex items-center px-2 py-0.5 rounded-full bg-[#F2F3F5] text-[#222224] text-xs font-medium leading-4 hover:bg-neutral-200/80 transition-colors cursor-pointer no-underline align-baseline;
 }
 
 /* Баббл сообщения пользователя */
@@ -348,6 +348,10 @@ dt{
   -webkit-mask-composite: source-over;
 }
 
+@utility source-scroll {
+  @apply overscroll-contain overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-transparent;
+}
+
 @utility chat-header{
   @apply flex items-center justify-between pb-4 shrink-0 bg-gradient-to-b from-white to-transparent;
 }
@@ -357,6 +361,10 @@ dt{
   /* Базовый контейнер с адаптивом строки/колонки */
   .logo-title {
     @apply flex flex-col sm:flex-row sm:items-center sm:gap-2.5 font-logo text-neutral-900 tracking-wide text-[40px] leading-none select-none;
+  }
+
+  .logo-title.main-logo-title {
+    @apply flex-row items-center gap-2.5 whitespace-nowrap text-[30px] md:text-[40px];
   }
 
   /* Вторая строка: слово "ОКО" и приклеенная иконка */
