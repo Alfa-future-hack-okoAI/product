@@ -39,7 +39,7 @@ export function CardChangesNotice({ changes }: { changes: CardChanges }) {
 								<li key={`added-${index}`}><span className='font-medium text-green-800'>Добавлено</span> · {text}</li>
 							))}
 							{diff.removed.map((text, index) => (
-								<li key={`removed-${index}`}><span className='font-medium'>Убрано</span> · <del>{text}</del></li>
+								<li key={`removed-${index}`}><span className='font-medium text-[#EF3124]'>Убрано</span> · <del>{text}</del></li>
 							))}
 						</ul>
 					</div>
