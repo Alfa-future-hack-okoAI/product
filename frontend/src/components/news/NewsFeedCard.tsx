@@ -104,6 +104,7 @@ export const NewsFeedCard = ({
 				ease: [0.22, 1, 0.36, 1],
 			}}
 			className={cn('news-feed-card', item.excluded && 'bg-[#F2F3F5]')}
+			style={item.pinned ? { borderColor: 'rgba(239, 49, 36, 0.3)' } : undefined}
 			aria-label={item.excluded ? `${item.title}, исключена из ленты` : undefined}
 		>
 			{/* Левая часть: превью новости или дефолтная красная плашка ОКО */}
@@ -203,7 +204,7 @@ export const NewsFeedCard = ({
 							<SameEventSources sources={item.sameEvent} compact />
 						</div>
 					)}
-					{item.pinned && <span className='badge-base badge-unaccounted-amber'>важное</span>}
+					{item.pinned && <span className='sr-only'>Важное</span>}
 				</div>
 			</div>
 
