@@ -419,18 +419,23 @@ export const createCompanyByInn = async (
 		)
 		.filter(Boolean)[0]
 
+	const role = localStorage.getItem('user_role') || (await fetchCurrentUser()).role
+
 	const payload = {
 		inn: formData.inn.trim(),
-		sales_model: formData.businessModel || 'B2B',
-		primary_sales_channel:
-			LABEL_TO_SALES_CHANNEL[formData.salesChannel] || 'direct_sales',
-		tax_regime: LABEL_TO_TAX_REGIME[formData.taxSystem] || 'OSNO',
-		seasonality: LABEL_TO_SEASONALITY[formData.seasonality] || 'Steady_Year',
-		key_vulnerability: mappedVulnerability || null,
-		ceo_goal:
-			formData.goal === 'Не указывать'
-				? null
-				: LABEL_TO_CEO_GOAL[formData.goal] || null,
+		role,
+		business_profile: {
+			sales_model: formData.businessModel || 'B2B',
+			primary_sales_channel:
+				LABEL_TO_SALES_CHANNEL[formData.salesChannel] || 'direct_sales',
+			tax_regime: LABEL_TO_TAX_REGIME[formData.taxSystem] || 'OSNO',
+			seasonality: LABEL_TO_SEASONALITY[formData.seasonality] || 'Steady_Year',
+			key_vulnerability: mappedVulnerability || null,
+			ceo_goal:
+				formData.goal === 'Не указывать'
+					? null
+					: LABEL_TO_CEO_GOAL[formData.goal] || null,
+		},
 	}
 
 	const { data } = await apiClient.post<{ id: string }>('/companies', payload)
