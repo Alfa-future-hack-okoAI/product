@@ -23,6 +23,7 @@ export const fetchNewsFeed = async (
 				sourceLogo: display.sourceLogo ?? undefined,
 				imageUrl: display.imageUrl ?? undefined,
 				publishedAt: formatDateTime(article.published_at),
+				publishedAtIso: article.published_at ?? undefined,
 				status,
 				rank: rank ?? undefined,
 				rankRaw: rank_raw,

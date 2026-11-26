@@ -53,33 +53,23 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 	const scrollContainerRef = useRef<HTMLDivElement>(null)
 
 	const [digest, setDigest] = useState<AiDigestResponse | null>(null)
-	// первое сообщение пользователя зависит от того, откуда пришли в чат
-	const [messages, setMessages] = useState<ChatMessage[]>(() => [
-		{
-			id: 'initial_user_msg',
-			role: 'user',
-			content: contextFeedItemId
-				? newsQuestion
-				: fromAnalytics
-					? 'Расскажи об аналитике за период'
-					: 'Око, привет! Сгенерируй мне свежий отчет с учетом новостей',
-		},
-	])
+	const [messages, setMessages] = useState<ChatMessage[]>([])
 	const [inputValue, setInputValue] = useState('')
-	const [isGenerating, setIsGenerating] = useState(!isInnCompany)
+	const [isLoadingChat, setIsLoadingChat] = useState(!isInnCompany)
+	const [isGenerating, setIsGenerating] = useState(false)
 	const messagesEndRef = useRef<HTMLDivElement>(null)
 
 	// Автоскролл контейнера вниз при добавлении сообщений или смене статуса генерации
 	useEffect(() => {
 		const container = scrollContainerRef.current
-		if (container) {
+		if (container && !isLoadingChat) {
 			// Прокручиваем контейнер в самый низ
 			container.scrollTo({
 				top: container.scrollHeight,
 				behavior: 'smooth',
 			})
 		}
-	}, [messages.length, isGenerating])
+	}, [messages.length, isGenerating, isLoadingChat])
 
 	// Отключаем анимацию печати у сообщения после того, как оно один раз напечаталось
 	const handleStreamComplete = (msgId: string) => {
@@ -97,8 +87,7 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 	// ответ ИИ на уже показанный вопрос: состояние меняется только после ответа сети
 	const answer = async (text: string, priorMessages: ChatMessage[]) => {
 		try {
-			const history = priorMessages.filter(message => !/^(error|unknown)_/.test(message.id) &&
-				(message.id !== 'initial_user_msg' || contextFeedItemId || fromAnalytics))
+			const history = priorMessages.filter(message => !/^(error|unknown)_/.test(message.id))
 			const reply = await sendChatMessage(companyId, text, history, card.current, contextFeedItemId)
 			setMessages(prev => [
 				...prev,
@@ -153,25 +142,34 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 				else if (turn.status === 'outcome_unknown') history.push({ id: `unknown_${turn.sequence}`, role: 'assistant',
 					content: 'Исход запроса неизвестен.' })
 			}
+			setMessages(history)
 			if (contextFeedItemId) {
 				const asked = turns.some(turn => turn.message === newsQuestion && (turn.card_id ?? null) === cardId)
-				setMessages(prev => asked ? history : [...history, ...prev])
-				if (!asked) await answer(newsQuestion, history)
+				if (!asked) {
+					setMessages([...history, { id: 'user_news', role: 'user', content: newsQuestion }])
+					setIsGenerating(true)
+					setIsLoadingChat(false)
+					await answer(newsQuestion, history)
+				}
 			} else if (fromAnalytics) {
-				const report = await fetchAnalyticsReport(companyId, period, requestId)
-				if (!cancelled) setMessages(prev => [...history, ...prev, {
-					id: 'analytics_report', role: 'assistant', ...report, isStreaming: true,
-				}])
+				setMessages([...history, { id: 'user_analytics', role: 'user', content: 'Расскажи об аналитике за период' }])
+				setIsGenerating(true)
+				setIsLoadingChat(false)
+				try {
+					const report = await fetchAnalyticsReport(companyId, period, requestId)
+					if (!cancelled) setMessages(prev => [...prev, {
+						id: 'analytics_report', role: 'assistant', ...report, isStreaming: true,
+					}])
+				} finally {
+					if (!cancelled) setIsGenerating(false)
+				}
 			} else {
 				const freshDigest = await fetchAiDigest(companyId)
-				if (!cancelled) {
-					setDigest(freshDigest)
-					setMessages(prev => [...prev, ...history])
-				}
+				if (!cancelled) setDigest(freshDigest)
 			}
 		}).catch(() => {
 			if (!cancelled) addError('Не удалось загрузить диалог или аналитику. Попробуйте ещё раз.')
-		}).finally(() => { if (!cancelled) setIsGenerating(false) })
+		}).finally(() => { if (!cancelled) setIsLoadingChat(false) })
 		return () => { cancelled = true }
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [])
@@ -179,13 +177,13 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 	const handleSendMessage = async (e?: React.FormEvent) => {
 		e?.preventDefault()
 		const trimmed = inputValue.trim()
-		if (!trimmed || isGenerating) return
+		if (!trimmed || isGenerating || isLoadingChat) return
 		setInputValue('')
 		ask(trimmed)
 	}
 
 	const handleSuggestion = (text: string) => {
-		if (!isGenerating) ask(text)
+		if (!isGenerating && !isLoadingChat) ask(text)
 	}
 
 	// Компания добавлена по ИНН: транзакционных данных нет — чат, как и аналитика, в разработке
@@ -249,37 +247,51 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 					</div>
 					{/* 2. Прокручиваемая область: Дайджест + бесконечный список сообщений */}
 					<div className='chat-scroll px-4 sm:px-6' ref={scrollContainerRef}>
-						{messages.slice(0, 1).map(msg => (
-							<ChatMessageItem key={msg.id} message={msg} />
-						))}
-						{digest && <AiDigestBlock digest={digest} />}
+						{isLoadingChat ? (
+							<div role='status' className='flex h-full min-h-[45vh] flex-col items-center justify-center gap-3 text-neutral-400'>
+								<div className='h-6 w-6 animate-spin rounded-full border-2 border-neutral-200 border-t-[#222224]' />
+								<span className='text-sm'>Загружаем чат...</span>
+							</div>
+						) : !digest && messages.length === 0 && !isGenerating ? (
+							<div className='flex h-full min-h-[45vh] flex-col items-center justify-center px-4 text-center'>
+								<p className='mb-1.5 text-base font-medium text-[#222224]'>Чем могу помочь?</p>
+								<p className='max-w-md text-sm text-neutral-400'>
+									Задайте вопрос о новостях, ключевой ставке, курсе валют или
+									влиянии событий на вашу компанию — отвечу со ссылками на источники.
+								</p>
+							</div>
+						) : (
+							<>
+								{digest && <AiDigestBlock digest={digest} />}
 
-						<div className='flex flex-col gap-5'>
-							{messages.slice(1).map(msg => (
-								<ChatMessageItem
-									key={msg.id}
-									message={msg}
-									onStreamComplete={handleStreamComplete}
-									onSuggestion={handleSuggestion}
-								/>
-							))}
+								<div className='flex flex-col gap-5'>
+									{messages.map(msg => (
+										<ChatMessageItem
+											key={msg.id}
+											message={msg}
+											onStreamComplete={handleStreamComplete}
+											onSuggestion={handleSuggestion}
+										/>
+									))}
 
-							{isGenerating && (
-								<div className='flex items-center gap-2.5 py-2 text-[15px] font-medium text-[#222224]'>
-									<motion.span
-										animate={{ scale: [1, 1.35, 1] }}
-										transition={{
-											duration: 1.4,
-											repeat: Infinity,
-											ease: 'easeInOut',
-										}}
-										className='w-2 h-2 rounded-full bg-[#222224] inline-block shrink-0'
-									/>
-									<span>Смотрю новости и рассчитываю показатели...</span>
+									{isGenerating && (
+										<div className='flex items-center gap-2.5 py-2 text-[15px] font-medium text-[#222224]'>
+											<motion.span
+												animate={{ scale: [1, 1.35, 1] }}
+												transition={{
+													duration: 1.4,
+													repeat: Infinity,
+													ease: 'easeInOut',
+												}}
+												className='w-2 h-2 rounded-full bg-[#222224] inline-block shrink-0'
+											/>
+											<span>Смотрю новости и рассчитываю показатели...</span>
+										</div>
+									)}
+									<div ref={messagesEndRef} />
 								</div>
-							)}
-							<div ref={messagesEndRef} />
-						</div>
+							</>
+						)}
 					</div>
 
 					{/* 3. Фиксированный низ: Инпут и дисклеймер */}
@@ -294,7 +306,7 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 							/>
 							<button
 								type='submit'
-								disabled={!inputValue.trim() || isGenerating}
+								disabled={!inputValue.trim() || isGenerating || isLoadingChat}
 								className='w-8 h-8 rounded-full bg-[#E5E7EB] text-[#222224] inline-flex items-center justify-center hover:bg-neutral-300 transition-colors cursor-pointer disabled:opacity-50 shrink-0'
 							>
 								<ArrowUp className='w-4 h-4' />

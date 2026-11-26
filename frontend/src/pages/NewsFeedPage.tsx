@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useRef } from 'react'
+import { useCallback, useEffect, useState, useRef, useId } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronDown, RefreshCw } from 'feather-icons-react'
 import type { NewsFeedItem, TimePeriod } from '@/types/news'
@@ -13,6 +13,15 @@ import { cn } from '@/lib/utils'
 import okoLogoAi from '@/assets/oko-logo-ai.svg'
 import { revalidatePresentation, analysisErrorMessage, triggerPeriodReport } from '@/services/preparationService'
 import { getSavedActiveCompanyId, isSavedCompanyAddedByInn } from '@/services/profileService'
+import {
+	createFeedExclusionSnapshot,
+	feedExclusionStorageKey,
+	feedSessionSnapshotKey,
+	mergeFeedWithExclusionSnapshots,
+	readFeedExclusionSnapshots,
+	upsertFeedExclusionSnapshot,
+	writeFeedExclusionSnapshots,
+} from '@/services/feedExclusions'
 import { AnalysisNotice } from '@/components/analytics/AnalysisNotice'
 
 const PERIOD_OPTIONS: { value: TimePeriod; label: string }[] = [
@@ -35,6 +44,9 @@ export const NewsFeedPage = () => {
 	const [periodDropdownOpen, setPeriodDropdownOpen] = useState(false)
 	const dropdownRef = useRef<HTMLDivElement>(null)
 	const requestSequence = useRef(0)
+	const actionPending = useRef(false)
+	const [isApplyingAction, setIsApplyingAction] = useState(false)
+	const feedSessionId = useId()
 	const [preparationMessage, setPreparationMessage] = useState('')
 	const [error, setError] = useState('')
 	const isInnCompany = isSavedCompanyAddedByInn()
@@ -42,7 +54,23 @@ export const NewsFeedPage = () => {
 	// Берем реальный ID активной компании из localStorage
 	const activeCompanyId = getSavedActiveCompanyId()
 
+	const exclusionStorageKey = activeCompanyId
+		? feedExclusionStorageKey(localStorage.getItem('user_id'), activeCompanyId) ??
+			feedSessionSnapshotKey(feedSessionId, activeCompanyId)
+		: null
+
+	const mergeSavedFeed = useCallback((serverItems: NewsFeedItem[], selectedPeriod: TimePeriod) => {
+		const merged = mergeFeedWithExclusionSnapshots(
+			serverItems,
+			readFeedExclusionSnapshots(localStorage, exclusionStorageKey),
+			selectedPeriod,
+		)
+		writeFeedExclusionSnapshots(localStorage, exclusionStorageKey, merged.snapshots)
+		return merged.items
+	}, [exclusionStorageKey])
+
 	const loadFeed = useCallback(async (selectedPeriod: TimePeriod, force = false) => {
+		if (actionPending.current) return
 		const sequence = ++requestSequence.current
 		if (!activeCompanyId || isInnCompany) { setIsLoading(false); setItems([]); return }
 		setError('')
@@ -56,11 +84,11 @@ export const NewsFeedPage = () => {
 		try {
 			if (force) await revalidatePresentation(activeCompanyId, true)
 			const data = await fetchNewsFeed(activeCompanyId, selectedPeriod)
-			if (sequence === requestSequence.current) setItems(data)
+			if (sequence === requestSequence.current) setItems(mergeSavedFeed(data, selectedPeriod))
 			if (!force) void revalidatePresentation(activeCompanyId).then(async updated => {
 				if (!updated || sequence !== requestSequence.current) return
 				const refreshed = await fetchNewsFeed(activeCompanyId, selectedPeriod)
-				if (sequence === requestSequence.current) setItems(refreshed)
+				if (sequence === requestSequence.current) setItems(mergeSavedFeed(refreshed, selectedPeriod))
 			}).catch(() => undefined)
 		} catch (error) {
 			console.error('Ошибка при загрузке ленты:', error)
@@ -72,7 +100,7 @@ export const NewsFeedPage = () => {
 				setIsRefreshing(false)
 			}
 		}
-	}, [activeCompanyId, isInnCompany])
+	}, [activeCompanyId, isInnCompany, mergeSavedFeed])
 
 	useEffect(() => {
 		localStorage.setItem('selected_period', period)
@@ -107,23 +135,47 @@ export const NewsFeedPage = () => {
 		navigate(`/ai?${params}`)
 	}
 
-	const handleFeedAction = async (item: NewsFeedItem, action: FeedAction) => {
-		if (!activeCompanyId) return
+	const handleFeedAction = async (item: NewsFeedItem, action: FeedAction, position: number) => {
+		if (!activeCompanyId || isRefreshing || actionPending.current) return
+		actionPending.current = true
+		setIsApplyingAction(true)
+		setPeriodDropdownOpen(false)
+		setError('')
 		const sequence = ++requestSequence.current
-		setIsRefreshing(true)
+		const isCurrentFeed = () => sequence === requestSequence.current &&
+			getSavedActiveCompanyId() === activeCompanyId
+
 		try {
 			await sendFeedAction(activeCompanyId, item.id, action)
+			const changesExclusion = action === 'hide' || action === 'unhide'
+			const update = changesExclusion
+				? { excluded: action === 'hide' }
+				: { pinned: action === 'pin' }
+			const snapshots = readFeedExclusionSnapshots(localStorage, exclusionStorageKey)
+			const previous = snapshots.find(snapshot => snapshot.item.id === item.id)
+			const snapshot = changesExclusion
+				? createFeedExclusionSnapshot(item, action === 'hide', position, period)
+				: previous && { ...previous, item: { ...previous.item, ...update } }
+			if (snapshot) {
+				writeFeedExclusionSnapshots(localStorage, exclusionStorageKey, upsertFeedExclusionSnapshot(snapshots, snapshot))
+			}
+			if (!isCurrentFeed()) return
+			if (snapshot) {
+				setItems(current => current.map(row => row.id === item.id ? { ...row, ...update } : row))
+			}
+
 			const updated = await fetchNewsFeed(activeCompanyId, period)
-			if (sequence === requestSequence.current) setItems(updated)
+			if (isCurrentFeed()) setItems(mergeSavedFeed(updated, period))
 		} catch (error) {
-			if (sequence === requestSequence.current) setError(analysisErrorMessage(error))
+			if (isCurrentFeed()) setError(analysisErrorMessage(error))
 		} finally {
-			if (sequence === requestSequence.current) setIsRefreshing(false)
+			actionPending.current = false
+			setIsApplyingAction(false)
 		}
 	}
 
 	const handleGeneratePeriodReport = async () => {
-		if (!activeCompanyId) return
+		if (!activeCompanyId || actionPending.current) return
 		setError('')
 		setIsRefreshing(true)
 		setPreparationMessage('Анализируем новости компании… Это может занять несколько минут.')
@@ -158,6 +210,7 @@ export const NewsFeedPage = () => {
 								<button
 									type='button'
 									onClick={() => setPeriodDropdownOpen(prev => !prev)}
+									disabled={isApplyingAction}
 									className='inline-flex items-center gap-1 text-lg font-medium text-[#222224] hover:text-[#EF3124] transition-colors cursor-pointer'
 								>
 									<span>{currentPeriodLabel}</span>
@@ -198,19 +251,19 @@ export const NewsFeedPage = () => {
 							<button
 								type='button'
 								onClick={() => loadFeed(period, true)}
-								disabled={isRefreshing}
+								disabled={isRefreshing || isApplyingAction}
 								title='Обновить ленту новостей'
 								className='w-8 h-8 rounded-[12px] border border-neutral-300 inline-flex items-center justify-center text-neutral-700 hover:border-[#222224] hover:bg-neutral-100 transition-colors cursor-pointer disabled:opacity-50'
 							>
 								<RefreshCw
-									className={cn('w-3.5 h-3.5', isRefreshing && 'animate-spin')}
+									className={cn('w-3.5 h-3.5', (isRefreshing || isApplyingAction) && 'animate-spin')}
 								/>
 							</button>
 							<div className='ai-button-container'>
 								<button
 									type='button'
 									onClick={handleGeneratePeriodReport}
-									disabled={isRefreshing || isInnCompany}
+									disabled={isRefreshing || isApplyingAction || isInnCompany}
 									className='ai-button'
 								>
 									<img
@@ -253,8 +306,8 @@ export const NewsFeedPage = () => {
 									key={item.id}
 									item={item}
 									index={index}
-									actionsDisabled={isRefreshing}
-									onAction={action => handleFeedAction(item, action)}
+									actionsDisabled={isRefreshing || isApplyingAction}
+									onAction={action => handleFeedAction(item, action, index)}
 									onDiscussWithAi={handleDiscussSingleNews}
 								/>
 							))}

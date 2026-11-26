@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react'
-import { ChevronDown } from 'feather-icons-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ChevronDown, ThumbsUp, ThumbsDown, Copy, Check } from 'feather-icons-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import type { AiSourceCitation, ChatMessage } from '@/types/ai'
 import { TypewriterText } from './TypewriterText'
@@ -46,6 +46,10 @@ export const ChatMessageItem = ({
 	onSuggestion,
 }: ChatMessageItemProps) => {
 	const [showTrace, setShowTrace] = useState(false)
+	const [feedback, setFeedback] = useState<'like' | 'dislike' | null>(null)
+	const [copied, setCopied] = useState(false)
+	const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+	useEffect(() => () => clearTimeout(copyTimer.current), [])
 
 	// 1. Сообщение пользователя
 	if (message.role === 'user') {
@@ -62,6 +66,24 @@ export const ChatMessageItem = ({
 	const { parts, rest } = withCitations(message.content, message.citations)
 
 	// 2. Сообщение ИИ-ассистента
+	const handleFeedback = (type: 'like' | 'dislike') =>
+		setFeedback(prev => prev === type ? null : type)
+
+	const handleCopy = async () => {
+		const text = message.content.replace(CITATION_GROUP, '')
+			.replace(/[ \t]{2,}/g, ' ')
+			.replace(/ +([.,;:!?])/g, '$1')
+			.trim()
+		try {
+			await navigator.clipboard.writeText(text)
+			setCopied(true)
+			clearTimeout(copyTimer.current)
+			copyTimer.current = setTimeout(() => setCopied(false), 2000)
+		} catch {
+			setCopied(false)
+		}
+	}
+
 	return (
 		<div className='self-start max-w-[92%] text-[15px] text-[#222224] leading-relaxed space-y-2'>
 			{/* Если от бэкенда пришел блок trace — можно аккуратно раскрыть цепочку рассуждений */}
@@ -123,6 +145,58 @@ export const ChatMessageItem = ({
 			</p>
 
 			{!message.isStreaming && message.changes && <CardChangesNotice changes={message.changes} />}
+
+			{/* панель обратной связи под завершённым ответом */}
+			{!message.isStreaming && !/^(error|unknown)_/.test(message.id) && (
+				<div className='flex items-center gap-1 pt-0.5 text-neutral-400'>
+					<button
+						type='button'
+						onClick={() => handleFeedback('like')}
+						aria-pressed={feedback === 'like'}
+						title='Хороший ответ'
+						aria-label='Хороший ответ'
+						className={cn(
+							'p-1.5 rounded-lg hover:bg-neutral-100 hover:text-[#222224] transition-colors cursor-pointer',
+							feedback === 'like' && 'text-[#0ACB5B] bg-[#E3F6EB]',
+						)}
+					>
+						<ThumbsUp className='w-3.5 h-3.5' />
+					</button>
+
+					<button
+						type='button'
+						onClick={() => handleFeedback('dislike')}
+						aria-pressed={feedback === 'dislike'}
+						title='Плохой ответ'
+						aria-label='Плохой ответ'
+						className={cn(
+							'p-1.5 rounded-lg hover:bg-neutral-100 hover:text-[#222224] transition-colors cursor-pointer',
+							feedback === 'dislike' && 'text-[#EF3124] bg-[#FFF5F4]',
+						)}
+					>
+						<ThumbsDown className='w-3.5 h-3.5' />
+					</button>
+
+					<button
+						type='button'
+						onClick={handleCopy}
+						title={copied ? 'Скопировано' : 'Скопировать текст'}
+						aria-label='Скопировать текст'
+						className='p-1.5 rounded-lg hover:bg-neutral-100 hover:text-[#222224] transition-colors cursor-pointer inline-flex items-center gap-1'
+					>
+						{copied ? (
+							<>
+								<Check className='w-3.5 h-3.5 text-emerald-600' />
+								<span className='text-[11px] text-emerald-600'>
+									Скопировано
+								</span>
+							</>
+						) : (
+							<Copy className='w-3.5 h-3.5' />
+						)}
+					</button>
+				</div>
+			)}
 
 			{/* Вопросы, с которых можно продолжить, — одним нажатием */}
 			{!message.isStreaming &&

@@ -26,6 +26,18 @@ interface ExtraMetricsSectionProps {
 	vulnerabilities: string[]
 }
 
+// убираем слово "собственность" из значения ОКФС, чтобы не дублировать заголовок
+const formatOkfsName = (raw?: string | null): string => {
+	if (!raw || raw === '---') return '---'
+	const cleaned = raw
+		.replace(/(^|\s)собственность(?=\s|$|[.,;])/gi, ' ')
+		.replace(/\s{2,}/g, ' ')
+		.trim()
+	if (!cleaned) return raw
+	const value = cleaned === cleaned.toUpperCase() ? cleaned.toLowerCase() : cleaned
+	return value.charAt(0).toUpperCase() + value.slice(1)
+}
+
 export const ExtraMetricsSection = ({
 	metrics,
 	vulnerabilities,
@@ -46,11 +58,11 @@ export const ExtraMetricsSection = ({
 					<>
 						<MetricPill
 							icon={<Briefcase className='w-4 h-4 text-[#222224]' />}
-							title='Форма с-ти'
+							title='Форма собственности'
 							className='md:col-span-6'
 							tooltip='Организационно-правовая форма собственности по данным ОКФС'
-							value={s.okfsName}
-							valueClassName='metric-value'
+							value={formatOkfsName(s.okfsName)}
+							valueClassName='font-medium text-neutral-500'
 						/>
 						<MetricPill
 							icon={<Activity className='w-4 h-4 text-[#222224]' />}

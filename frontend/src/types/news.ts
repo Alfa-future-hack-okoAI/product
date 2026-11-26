@@ -15,6 +15,7 @@ export interface NewsFeedItem {
 	source: string
 	sourceLogo?: string
 	publishedAt: string
+	publishedAtIso?: string
 	status: ImpactStatus
 	rank?: number // 1–10
 	rankRaw?: number
@@ -23,6 +24,7 @@ export interface NewsFeedItem {
 	cardRevision?: number
 	contextVersion?: string
 	pinned?: boolean
+	excluded?: boolean
 	notice?: string
 	sameEvent?: SameEventItem[]
 	analysisId?: string

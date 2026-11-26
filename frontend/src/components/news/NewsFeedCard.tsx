@@ -103,14 +103,18 @@ export const NewsFeedCard = ({
 				delay: (index % 10) * 0.06, // стаггер внутри текущей порции по 10 штук
 				ease: [0.22, 1, 0.36, 1],
 			}}
-			className='news-feed-card'
+			className={cn('news-feed-card', item.excluded && 'bg-[#F2F3F5]')}
+			aria-label={item.excluded ? `${item.title}, исключена из ленты` : undefined}
 		>
 			{/* Левая часть: превью новости или дефолтная красная плашка ОКО */}
 			<a
 				href={item.url}
 				target='_blank'
 				rel='noopener noreferrer'
-				className='w-full sm:w-[150px] h-[88px] rounded-xl overflow-hidden shrink-0 block no-underline'
+				className={cn(
+					'w-full sm:w-[150px] h-[88px] rounded-xl overflow-hidden shrink-0 block no-underline transition-opacity',
+					item.excluded && 'opacity-60',
+				)}
 			>
 				{item.imageUrl ? (
 					<img
@@ -128,7 +132,7 @@ export const NewsFeedCard = ({
 			</a>
 
 			{/* Центральная часть: Заголовок + нижняя инфо-панель */}
-			<div className='flex-1 flex flex-col justify-between min-w-0 py-0.5'>
+			<div className={cn('flex-1 flex flex-col justify-between min-w-0 py-0.5 transition-opacity', item.excluded && 'opacity-60')}>
 				{item.notice && <p className='mb-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900'>{item.notice}</p>}
 				{/* Заголовок-ссылка на первоисточник */}
 				<a
@@ -221,13 +225,15 @@ export const NewsFeedCard = ({
 						<div className='absolute overflow-hidden left-0 sm:left-auto sm:right-0 top-7 z-20 w-44 rounded-xl bg-white shadow-lg border border-neutral-200/80 text-xs text-[#222224]'>
 							<button
 								type='button'
-								onClick={() => { setMenuOpen(false); onAction('hide') }}
+								disabled={actionsDisabled}
+								onClick={() => { setMenuOpen(false); onAction(item.excluded ? 'unhide' : 'hide') }}
 								className='w-full text-left px-3 py-2 hover:bg-neutral-100 transition-colors cursor-pointer'
 							>
-								Скрыть из ленты
+								{item.excluded ? 'Вернуть в ленту' : 'Скрыть из ленты'}
 							</button>
 							<button
 								type='button'
+								disabled={actionsDisabled}
 								onClick={() => { setMenuOpen(false); onAction(item.pinned ? 'unpin' : 'pin') }}
 								className='w-full text-left px-3 py-2 hover:bg-neutral-100 transition-colors cursor-pointer'
 							>
@@ -241,7 +247,7 @@ export const NewsFeedCard = ({
 				<button
 					type='button'
 					onClick={() => onDiscussWithAi(item)}
-					className='btn-ai-mini'
+					className={cn('btn-ai-mini transition-opacity', item.excluded && 'opacity-60')}
 					title='Подготовить резюме по этой новости с ИИ'
 				>
 					<span className='flex flex-row bg-oko-gradient bg-clip-text text-[12px] text-transparent'>

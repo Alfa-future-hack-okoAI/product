@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import {
 	HoverCard,
 	HoverCardContent,
@@ -91,34 +92,99 @@ export const SourceBadge = ({ source }: { source: AiSourceCitation }) => {
 	)
 }
 
+const SourceListBadge = ({ sources, label, title, className }: {
+	sources: AiSourceCitation[]
+	label: string
+	title: string
+	className?: string
+}) => {
+	const [open, setOpen] = useState(false)
+	const openedByHover = useRef(false)
+	const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+	useEffect(() => () => clearTimeout(closeTimer.current), [])
+
+	const closeOnLeave = () => {
+		if (!openedByHover.current) return
+		clearTimeout(closeTimer.current)
+		closeTimer.current = setTimeout(() => setOpen(false), 150)
+	}
+
+	return (
+		<Popover open={open} onOpenChange={next => {
+			clearTimeout(closeTimer.current)
+			if (next) openedByHover.current = false
+			setOpen(next)
+		}}>
+			<PopoverTrigger asChild>
+				<button
+					type='button'
+					aria-label={title}
+					className={cn('citation-pill shrink-0', className)}
+					onPointerEnter={event => {
+						if (event.pointerType !== 'mouse') return
+						clearTimeout(closeTimer.current)
+						if (!open) {
+							openedByHover.current = true
+							setOpen(true)
+						}
+					}}
+					onPointerLeave={closeOnLeave}
+					onClick={event => {
+						if (!open || !openedByHover.current) return
+						event.preventDefault()
+						clearTimeout(closeTimer.current)
+						openedByHover.current = false
+					}}
+				>
+					{label}
+				</button>
+			</PopoverTrigger>
+			<PopoverContent
+				aria-label={title}
+				side='top'
+				sideOffset={8}
+				className={cn('w-80 p-2', previewClass)}
+				onPointerEnter={() => clearTimeout(closeTimer.current)}
+				onPointerLeave={closeOnLeave}
+				onOpenAutoFocus={event => { if (openedByHover.current) event.preventDefault() }}
+				onCloseAutoFocus={event => { if (openedByHover.current) event.preventDefault() }}
+			>
+				<div className='mb-1.5 border-b border-neutral-100 px-2 pb-1.5 text-[11px] font-medium text-neutral-500'>
+					{title}
+				</div>
+				<div className='source-scroll max-h-[min(18rem,calc(var(--radix-popover-content-available-height)-3rem))] space-y-1.5'>
+					{sources.map(source => <SourcePreview key={source.id} source={source} />)}
+				</div>
+			</PopoverContent>
+		</Popover>
+	)
+}
+
+export const SourceCountBadge = ({ sources }: { sources: AiSourceCitation[] }) => {
+	const unique = [...new Map(sources.map(source => [source.id, source])).values()]
+	if (!unique.length) return null
+	return (
+		<SourceListBadge
+			sources={unique}
+			label={`${unique.length} ист.`}
+			title={`Источники (${unique.length})`}
+			className='bg-neutral-200'
+		/>
+	)
+}
+
 export const SourceBadgeGroup = ({ sources }: { sources: AiSourceCitation[] }) => {
 	const [first, ...remaining] = new Map(sources.map(source => [source.id, source])).values()
 	if (!first) return null
 	return (
 		<span className='mx-0.5 inline-flex max-w-full items-center gap-1 align-baseline'>
 			<SourceBadge source={first} />
-			{remaining.length > 0 && (
-				<Popover>
-					<PopoverTrigger asChild>
-						<button
-							type='button'
-							aria-label={`Ещё источники (${remaining.length})`}
-							className={cn('citation-pill shrink-0', remaining.some(source => source.isBankAnalytics) &&
-								'border border-[#EF3124]/35')}
-						>
-							+{remaining.length}
-						</button>
-					</PopoverTrigger>
-					<PopoverContent aria-label='Ещё источники' side='top' sideOffset={8} className={cn('w-80 p-2', previewClass)}>
-						<div className='mb-1.5 border-b border-neutral-100 px-2 pb-1.5 text-[11px] font-medium text-neutral-500'>
-							Ещё источники ({remaining.length})
-						</div>
-						<div className='source-scroll max-h-[min(18rem,calc(var(--radix-popover-content-available-height)-3rem))] space-y-1.5'>
-							{remaining.map(source => <SourcePreview key={source.id} source={source} />)}
-						</div>
-					</PopoverContent>
-				</Popover>
-			)}
+			{remaining.length > 0 && <SourceListBadge
+				sources={remaining}
+				label={`+${remaining.length}`}
+				title={`Ещё источники (${remaining.length})`}
+				className={remaining.some(source => source.isBankAnalytics) ? 'border border-[#EF3124]/35' : undefined}
+			/>}
 		</span>
 	)
 }

@@ -1,4 +1,4 @@
-import { SourceBadge } from '@/components/ai-chat/SourceBadge'
+import { SourceCountBadge } from '@/components/ai-chat/SourceBadge'
 import type { CardCitation, CardClaim } from '@/types/analytics'
 
 // Утверждения блока карточки с меткой происхождения: факт из новости или
@@ -13,32 +13,41 @@ const KIND: Record<CardClaim['kind'], string> = {
 
 export function ClaimList({ claims, citations }: { claims: CardClaim[]; citations: CardCitation[] }) {
 	const byId = new Map(citations.map(source => [source.id, source]))
-	const sources = (ids: string[]) => ids.map(id => {
-		const source = byId.get(id)
-		return source && <SourceBadge key={id} source={source} />
-	})
+	const renderSources = (ids: string[]) => {
+		const sources = ids.flatMap(id => {
+			const source = byId.get(id)
+			return source ? [source] : []
+		})
+		return sources.length > 0 && (
+			<span className='ml-1.5 inline-flex align-baseline'>
+				<SourceCountBadge sources={sources} />
+			</span>
+		)
+	}
 	return (
-		<ul className='space-y-2.5 text-sm leading-relaxed'>
+		<ul className='space-y-1.5 text-sm leading-relaxed'>
 			{claims.map((claim, index) => (
-				<li key={index}>
-					<span className='badge-base bg-[#EFEFEF] border-none text-[#6C6C6C] text-xs mr-1.5'>
-						{KIND[claim.kind]}
-					</span>
-					{claim.text}
-					<span className='ml-1 inline-flex flex-wrap gap-1'>{sources(claim.sourceIds)}</span>
+				<li key={index} className='space-y-1.5'>
+					<div>
+						<span className='badge-base mr-1.5 inline-flex border-none bg-neutral-200 text-xs text-[#6C6C6C] align-baseline'>
+							{KIND[claim.kind]}
+						</span>
+						<span>{claim.text}</span>
+						{renderSources(claim.sourceIds)}
+					</div>
 					{claim.quote && (
 						<blockquote className='mt-1 border-l-2 border-neutral-300 pl-3 text-xs text-neutral-600'>
 							«{claim.quote}»
 						</blockquote>
 					)}
 					{Boolean(claim.chain?.length) && (
-						<ol aria-label='Цепочка последствий' className='mt-2 space-y-1.5 rounded-xl bg-white/70 p-2.5 text-xs'>
+						<ol aria-label='Цепочка последствий' className='ml-2 space-y-1.5 border-l border-neutral-200 pl-3'>
 							{claim.chain?.map((link, step) => (
-								<li key={step} className='flex items-baseline gap-2'>
-									<span aria-hidden='true' className='w-3 shrink-0 text-neutral-500'>{step > 0 ? '→' : '•'}</span>
-									<div>
-										{link.text}
-										<span className='ml-1 inline-flex flex-wrap gap-1'>{sources(link.sourceIds)}</span>
+								<li key={step} className='flex items-baseline gap-1.5'>
+									<span aria-hidden='true' className='shrink-0 text-neutral-400'>{step > 0 ? '→' : '•'}</span>
+									<div className='min-w-0'>
+										<span>{link.text}</span>
+										{renderSources(link.sourceIds)}
 									</div>
 								</li>
 							))}

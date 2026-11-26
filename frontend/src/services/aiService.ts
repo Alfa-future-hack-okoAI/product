@@ -6,19 +6,10 @@ import type { TimePeriod } from '@/types/news'
 const forReader = (item: HighlightItem) => item.roleView?.forYou[0]?.text || item.summary
 const nextStep = (item: HighlightItem) => item.roleView?.actions[0]?.text || item.claims.actions[0]?.text
 
-const EMPTY_DIGEST: AiDigestResponse = {
-	messageId: 'digest_empty',
-	createdAt: new Date().toISOString(),
-	greeting: 'Анализ компании ещё готовится. Задайте вопрос о новости, ставке или курсе — отвечу со ссылками на источники.',
-	triggers: [],
-	businessImpact: [],
-	recommendedActions: [],
-}
-
-export const fetchAiDigest = async (companyId: string): Promise<AiDigestResponse> => {
+export const fetchAiDigest = async (companyId: string): Promise<AiDigestResponse | null> => {
 	const data = await fetchNewsSummary(companyId, '7d')
 	const top = data.highlights.slice(0, 3)
-	if (!top.length) return EMPTY_DIGEST
+	if (!top.length) return null
 	return {
 		messageId: `digest_${data.calculatedAtIso || Date.now()}`,
 		createdAt: data.calculatedAtIso || new Date().toISOString(),
