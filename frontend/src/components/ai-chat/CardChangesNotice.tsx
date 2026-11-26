@@ -36,7 +36,7 @@ export function CardChangesNotice({ changes }: { changes: CardChanges }) {
 						<h4 className='text-[1.125rem] font-medium'>{CLAIM_BLOCK_LABELS[block]}</h4>
 						<ul className='mt-1 space-y-1'>
 							{diff.added.map((text, index) => (
-								<li key={`added-${index}`}><span className='font-medium text-green-800'>Добавлено</span> · {text}</li>
+								<li key={`added-${index}`}><span className='font-medium text-[#0ACB5B]'>Добавлено</span> · {text}</li>
 							))}
 							{diff.removed.map((text, index) => (
 								<li key={`removed-${index}`}><span className='font-medium text-[#EF3124]'>Убрано</span> · <del>{text}</del></li>
