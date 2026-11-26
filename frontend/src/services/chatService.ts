@@ -98,8 +98,13 @@ export const sendChatMessage = async (
 }
 
 export function chatCitations(citations: AiSourceCitation[] = []): AiSourceCitation[] {
-	return citations.map(citation => ({ ...citation, sourceName: citation.sourceName ??
-		(citation.isBankAnalytics ? 'Аналитика Альфа-Банка' : 'Новость') }))
+	return citations.map(citation => {
+		if (citation.kind === 'template' || citation.id.startsWith('template:')) {
+			return { ...citation, sourceName: 'Правило' }
+		}
+		return { ...citation, sourceName: citation.sourceName ??
+			(citation.isBankAnalytics ? 'Аналитика Альфа-Банка' : 'Новость') }
+	})
 }
 
 export async function syncChatChanges(companyId: string, reply: ChatReply, card?: ChatCard) {

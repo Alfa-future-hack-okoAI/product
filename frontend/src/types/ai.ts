@@ -1,5 +1,6 @@
 export interface AiSourceCitation {
 	id: string
+	kind?: string
 	label: string // Например, "Статья 1..."
 	title: string // Заголовок статьи для превью при наведении
 	url: string | null // ссылка на новость; у отчётов банка ссылки нет — показываем цитату
