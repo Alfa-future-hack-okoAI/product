@@ -62,7 +62,7 @@ export const ExtraMetricsSection = ({
 							className='md:col-span-6'
 							tooltip='Организационно-правовая форма собственности по данным ОКФС'
 							value={formatOkfsName(s.okfsName)}
-							valueClassName='font-medium text-neutral-500'
+							valueClassName='metric-value'
 						/>
 						<MetricPill
 							icon={<Activity className='w-4 h-4 text-[#222224]' />}
