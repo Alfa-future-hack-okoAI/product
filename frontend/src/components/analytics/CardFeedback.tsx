@@ -30,11 +30,11 @@ export const CardFeedback = ({ cardId }: { cardId: string }) => {
 	}
 
 	if (state === 'sent')
-		return <div className='text-xs text-neutral-400'>Спасибо, учтём.</div>
+		return <div className='text-xs text-neutral-400'>Спасибо за обратную связь!</div>
 
 	return (
 		<div className='flex flex-wrap items-center gap-2 text-xs text-neutral-500'>
-			<span>карточка полезна?</span>
+			<span>Карточка полезна?</span>
 			<button
 				type='button'
 				disabled={sending}

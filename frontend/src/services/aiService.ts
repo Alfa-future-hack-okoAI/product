@@ -17,7 +17,7 @@ export const fetchAiDigest = async (companyId: string): Promise<AiDigestResponse
 		triggers: top.map(item => ({
 			id: item.id,
 			text: item.eventSummary,
-			sources: item.citations.slice(0, 2),
+			sources: item.citations,
 		})),
 		businessImpact: top.map(forReader).filter(Boolean),
 		recommendedActions: top.map(nextStep).filter(Boolean),

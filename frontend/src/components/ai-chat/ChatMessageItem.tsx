@@ -140,7 +140,7 @@ export const ChatMessageItem = ({
 				)}
 
 				{!message.isStreaming && rest.length > 0 && (
-					<SourceBadgeGroup sources={rest} />
+					<span className='ml-1'><SourceBadgeGroup sources={rest} /></span>
 				)}
 			</p>
 

@@ -39,7 +39,7 @@ export const LoginPage = () => {
 		<div className='flex flex-col bg-white px-8 py-16 rounded-3xl gap-8 border border-[#FFFFFF] w-full max-w-xl text-center'>
 			<div>
 				<h1 className='text-[36px] font-bold'>вход</h1>
-				<form onSubmit={handleSubmit} className='flex flex-col gap-4'>
+				<form onSubmit={handleSubmit} className='flex flex-col gap-4 mt-4'>
 					<div className='flex flex-col gap-2'>
 						<Field className='gap-0'>
 							<FieldLabel htmlFor='input-field-phone' className='text-[16px]'>
@@ -86,7 +86,8 @@ export const LoginPage = () => {
 							disabled
 							className='w-full py-2.5 px-4 button-filled text-[16px] font-normal rounded-xl opacity-50 cursor-not-allowed'
 						>
-							Еще нет аккаунта? Зарегистрироваться
+							<span className='hidden sm:inline'>Еще нет аккаунта?&nbsp;</span>
+							<span>Зарегистрироваться</span>
 						</button>
 						<p className='text-sm text-neutral-500 leading-tight text-[12px]'>
 							При входе вы соглашаетесь на обработку

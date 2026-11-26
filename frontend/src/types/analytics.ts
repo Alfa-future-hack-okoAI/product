@@ -22,12 +22,12 @@ export interface CardClaim {
 }
 
 export const CLAIM_BLOCK_LABELS = {
-	what_happened: 'Что произошло',
+	what_happened: 'Что случилось',
 	why_important: 'Почему важно',
 	consequences: 'Последствия',
 	actions: 'Что сделать',
-	bank_view: 'Позиция Альфа-Банка',
-	hypotheses: 'Гипотезы',
+	bank_view: 'Позиция альфа-банка',
+	hypotheses: 'Гипотезы, не подтверждённые источником',
 }
 
 export type ClaimBlock = keyof typeof CLAIM_BLOCK_LABELS
@@ -58,6 +58,7 @@ export interface HighlightItem {
 	contextVersion: string
 	eventSummary: string
 	roleView?: { title: string; forYou: CardClaim[]; actions: CardClaim[] } | null
+	withoutModel?: boolean
 	notice?: string
 	sameEvent?: SameEventItem[]
 	citations: CardCitation[]

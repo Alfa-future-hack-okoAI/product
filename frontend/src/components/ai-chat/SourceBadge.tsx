@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from 'react'
 import {
 	HoverCard,
 	HoverCardContent,
@@ -6,6 +5,8 @@ import {
 } from '@/components/ui/hover-card'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
+import { safeExternalUrl } from '@/lib/externalUrl'
+import { SourceListPopover } from '@/components/ui/source-list-popover'
 import type { AiSourceCitation } from '@/types/ai'
 
 const previewClass = 'max-w-[calc(100vw-2rem)] rounded-2xl bg-white border-neutral-200/90 shadow-xl text-[#222224]'
@@ -28,11 +29,13 @@ const sourceLink = (url: string) => ({
 })
 
 const SourcePreview = ({ source }: { source: AiSourceCitation }) => {
-	const tag = isCompanySource(source) ? 'Профиль компании' : source.sourceName ??
+	const companySource = isCompanySource(source)
+	const href = companySource ? null : safeExternalUrl(source.url)
+	const tag = companySource ? 'Профиль компании' : source.sourceName ??
 		(source.isBankAnalytics ? 'ЦМИ Альфа-Банк' : 'Источник СМИ')
 	const style = cn(
 		'block rounded-xl p-2 text-left no-underline transition-colors',
-		source.url && 'hover:bg-[#F2F3F5]/70',
+		href && 'hover:bg-[#F2F3F5]/70',
 		source.isBankAnalytics && 'border border-[#EF3124]/25 bg-[#FFF9F9]',
 	)
 	const content = (
@@ -44,7 +47,7 @@ const SourcePreview = ({ source }: { source: AiSourceCitation }) => {
 				)}>
 					{tag}
 				</span>
-				{source.publishedAt && <span className='text-[10px] text-neutral-400'>{source.publishedAt}</span>}
+				{source.publishedAt && !companySource && <span className='shrink-0 text-[10px] text-neutral-400'>{source.publishedAt}</span>}
 			</div>
 			<div className='mb-1 text-xs font-semibold text-[#222224] leading-snug line-clamp-3'>
 				{getSourceTitle(source)}
@@ -54,18 +57,21 @@ const SourcePreview = ({ source }: { source: AiSourceCitation }) => {
 			)}
 		</>
 	)
-	return source.url ? <a {...sourceLink(source.url)} className={style}>{content}</a> : <div className={style}>{content}</div>
+	return href ? <a {...sourceLink(href)} className={style}>{content}</a> : <div className={style}>{content}</div>
 }
 
 export const SourceBadge = ({ source }: { source: AiSourceCitation }) => {
-	const title = getSourceTitle(source)
+	const title = getSourceTitle(source).trim()
+	const characters = Array.from(title)
+	const shortTitle = characters.length > 18 ? `${characters.slice(0, 18).join('').trimEnd()}...` : title
+	const href = safeExternalUrl(source.url)
 	const label = title === source.label ? title : `${source.label}: ${title}`
 	const badgeClass = cn(
 		'citation-pill max-w-[170px] min-w-0',
 		source.isBankAnalytics && 'border border-[#EF3124]/20 bg-[#FFF5F4]',
 	)
-	const badgeText = <span className='truncate'>{title}</span>
-	if (!source.url) {
+	const badgeText = <span className='truncate'>{shortTitle}</span>
+	if (!href) {
 		return (
 			<Popover>
 				<PopoverTrigger asChild>
@@ -81,7 +87,7 @@ export const SourceBadge = ({ source }: { source: AiSourceCitation }) => {
 	return (
 		<HoverCard openDelay={100} closeDelay={100}>
 			<HoverCardTrigger asChild>
-				<a {...sourceLink(source.url)} aria-label={label} className={badgeClass}>
+				<a {...sourceLink(href)} aria-label={label} className={badgeClass}>
 					{badgeText}
 				</a>
 			</HoverCardTrigger>
@@ -92,73 +98,17 @@ export const SourceBadge = ({ source }: { source: AiSourceCitation }) => {
 	)
 }
 
-const SourceListBadge = ({ sources, label, title, className }: {
+const SourceListBadge = ({ sources, label, title, ariaLabel, className }: {
 	sources: AiSourceCitation[]
 	label: string
 	title: string
+	ariaLabel?: string
 	className?: string
-}) => {
-	const [open, setOpen] = useState(false)
-	const openedByHover = useRef(false)
-	const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-	useEffect(() => () => clearTimeout(closeTimer.current), [])
-
-	const closeOnLeave = () => {
-		if (!openedByHover.current) return
-		clearTimeout(closeTimer.current)
-		closeTimer.current = setTimeout(() => setOpen(false), 150)
-	}
-
-	return (
-		<Popover open={open} onOpenChange={next => {
-			clearTimeout(closeTimer.current)
-			if (next) openedByHover.current = false
-			setOpen(next)
-		}}>
-			<PopoverTrigger asChild>
-				<button
-					type='button'
-					aria-label={title}
-					className={cn('citation-pill shrink-0', className)}
-					onPointerEnter={event => {
-						if (event.pointerType !== 'mouse') return
-						clearTimeout(closeTimer.current)
-						if (!open) {
-							openedByHover.current = true
-							setOpen(true)
-						}
-					}}
-					onPointerLeave={closeOnLeave}
-					onClick={event => {
-						if (!open || !openedByHover.current) return
-						event.preventDefault()
-						clearTimeout(closeTimer.current)
-						openedByHover.current = false
-					}}
-				>
-					{label}
-				</button>
-			</PopoverTrigger>
-			<PopoverContent
-				aria-label={title}
-				side='top'
-				sideOffset={8}
-				className={cn('w-80 p-2', previewClass)}
-				onPointerEnter={() => clearTimeout(closeTimer.current)}
-				onPointerLeave={closeOnLeave}
-				onOpenAutoFocus={event => { if (openedByHover.current) event.preventDefault() }}
-				onCloseAutoFocus={event => { if (openedByHover.current) event.preventDefault() }}
-			>
-				<div className='mb-1.5 border-b border-neutral-100 px-2 pb-1.5 text-[11px] font-medium text-neutral-500'>
-					{title}
-				</div>
-				<div className='source-scroll max-h-[min(18rem,calc(var(--radix-popover-content-available-height)-3rem))] space-y-1.5'>
-					{sources.map(source => <SourcePreview key={source.id} source={source} />)}
-				</div>
-			</PopoverContent>
-		</Popover>
-	)
-}
+}) => (
+	<SourceListPopover label={label} title={title} ariaLabel={ariaLabel} className={cn('citation-pill shrink-0', className)}>
+		{sources.map(source => <SourcePreview key={source.id} source={source} />)}
+	</SourceListPopover>
+)
 
 export const SourceCountBadge = ({ sources }: { sources: AiSourceCitation[] }) => {
 	const unique = [...new Map(sources.map(source => [source.id, source])).values()]
@@ -168,7 +118,8 @@ export const SourceCountBadge = ({ sources }: { sources: AiSourceCitation[] }) =
 			sources={unique}
 			label={`${unique.length} ист.`}
 			title={`Источники (${unique.length})`}
-			className='bg-neutral-200'
+			ariaLabel={`Показать источники: ${unique.length}`}
+			className='justify-center bg-neutral-200 cursor-help'
 		/>
 	)
 }

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Menu, ArrowUp } from 'feather-icons-react'
+import { ArrowUp } from 'feather-icons-react'
 import type { AiDigestResponse, ChatMessage } from '@/types/ai'
 import type { TimePeriod } from '@/types/news'
 import {
@@ -14,11 +14,6 @@ import { AiDigestBlock } from '@/components/ai-chat/AiDigestBlock'
 import { ChatMessageItem } from '@/components/ai-chat/ChatMessageItem'
 import { AiAboutModal } from '@/components/modals/AiAboutModal'
 import { AiWarningModal } from '@/components/modals/AiWarningModal'
-import {
-	HoverCard,
-	HoverCardContent,
-	HoverCardTrigger,
-} from '@/components/ui/hover-card'
 import okoLogoRed from '@/assets/oko-logo-ai.svg'
 
 const NEWS_QUESTION = 'Что эта новость значит для моей компании и что делать?'
@@ -216,26 +211,6 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 					{/* 1. Фиксированная шапка внутри окна чата */}
 					<div className='chat-header px-4 sm:px-6'>
 						<div className='flex items-center gap-3'>
-							{/* История диалогов пока не сделана: кнопка остаётся, по наведению — подсказка */}
-							<HoverCard openDelay={100} closeDelay={100}>
-								<HoverCardTrigger asChild>
-									<button
-										type='button'
-									className='p-1.5 mb-1 -ml-1.5 rounded-full text-[#222224] hover:bg-neutral-100 transition-colors cursor-default'
-										aria-label='Меню чата: функционал в разработке'
-									>
-										<Menu className='w-5 h-5' />
-									</button>
-								</HoverCardTrigger>
-								<HoverCardContent
-									side='bottom'
-									align='start'
-									sideOffset={6}
-									className='w-auto px-3 py-2 rounded-2xl bg-white border border-neutral-200/90 shadow-xl text-xs text-[#222224]'
-								>
-									Меню и настройки чата находятся в разработке
-								</HoverCardContent>
-							</HoverCard>
 							<h1 className='text-2xl font-semibold text-[#222224]'>Око AI</h1>
 						</div>
 
@@ -302,7 +277,8 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 								value={inputValue}
 								onChange={e => setInputValue(e.target.value)}
 								placeholder='Спросите Око'
-								className='w-full bg-transparent text-[15px] text-[#222224] placeholder:text-neutral-500 outline-none'
+								disabled={isLoadingChat}
+								className='w-full bg-transparent text-[15px] text-[#222224] placeholder:text-neutral-500 outline-none disabled:opacity-50'
 							/>
 							<button
 								type='submit'

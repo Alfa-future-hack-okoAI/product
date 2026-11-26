@@ -226,7 +226,7 @@ export const NewsFeedPage = () => {
 									type='button'
 									onClick={() => setPeriodDropdownOpen(prev => !prev)}
 									disabled={isApplyingAction}
-									className='inline-flex items-center gap-1 text-lg font-medium text-[#222224] hover:text-[#EF3124] transition-colors cursor-pointer'
+									className='inline-flex items-center gap-1 text-lg font-medium text-[#222224] hover:text-[#EF3124] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
 								>
 									<span>{currentPeriodLabel}</span>
 									<ChevronDown

@@ -1,4 +1,5 @@
 import { SourceCountBadge } from '@/components/ai-chat/SourceBadge'
+import { cn } from '@/lib/utils'
 import type { CardCitation, CardClaim } from '@/types/analytics'
 
 // Утверждения блока карточки с меткой происхождения: факт из новости или
@@ -6,12 +7,17 @@ import type { CardCitation, CardClaim } from '@/types/analytics'
 // верить как источнику, а что — интерпретация (ограничение 04 кейса).
 const KIND: Record<CardClaim['kind'], string> = {
 	fact: 'Факт',
-	bank: 'Позиция банка',
-	ai: 'Вывод модели',
+	bank: 'Альфа-Банк',
+	ai: 'Вывод ИИ',
 	hypothesis: 'Гипотеза',
 }
 
-export function ClaimList({ claims, citations }: { claims: CardClaim[]; citations: CardCitation[] }) {
+export function ClaimList({ claims, citations, implicitKind, bulleted = false }: {
+	claims: CardClaim[]
+	citations: CardCitation[]
+	implicitKind?: CardClaim['kind']
+	bulleted?: boolean
+}) {
 	const byId = new Map(citations.map(source => [source.id, source]))
 	const renderSources = (ids: string[]) => {
 		const sources = ids.flatMap(id => {
@@ -25,18 +31,23 @@ export function ClaimList({ claims, citations }: { claims: CardClaim[]; citation
 		)
 	}
 	return (
-		<ul className='space-y-1.5 text-sm leading-relaxed'>
+		<ul className={cn('space-y-1.5 text-sm leading-relaxed', bulleted && 'list-disc pl-5')}>
 			{claims.map((claim, index) => (
 				<li key={index} className='space-y-1.5'>
 					<div>
-						<span className='badge-base mr-1.5 inline-flex border-none bg-neutral-200 text-xs text-[#6C6C6C] align-baseline'>
-							{KIND[claim.kind]}
-						</span>
+						{claim.kind !== implicitKind && (
+							<span className='badge-base mr-1.5 inline-flex border-none bg-neutral-200 text-xs text-[#6C6C6C] align-baseline'>
+								{KIND[claim.kind]}
+							</span>
+						)}
 						<span>{claim.text}</span>
 						{renderSources(claim.sourceIds)}
 					</div>
 					{claim.quote && (
-						<blockquote className='mt-1 border-l-2 border-neutral-300 pl-3 text-xs text-neutral-600'>
+						<blockquote className={cn(
+							'mt-1 border-l-2 pl-3 text-xs',
+							implicitKind === 'bank' ? 'border-[#EF3124]/40 text-[#222224]/70' : 'border-neutral-300 text-neutral-500 italic',
+						)}>
 							«{claim.quote}»
 						</blockquote>
 					)}

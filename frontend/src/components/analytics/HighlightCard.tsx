@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ChevronDown, ArrowUpRight } from 'feather-icons-react'
 import { Link } from 'react-router-dom'
-import { CLAIM_BLOCK_LABELS, type ClaimBlock, type HighlightItem, type ImpactStatus } from '@/types/analytics'
-import { SameEventSources } from '@/components/news/SameEventSources'
+import { CLAIM_BLOCK_LABELS, type CardClaim, type ClaimBlock, type HighlightItem, type ImpactStatus } from '@/types/analytics'
+import { RelatedSourcesBadge } from '@/components/news/RelatedSourcesBadge'
+import { safeExternalUrl } from '@/lib/externalUrl'
 import { cn } from '@/lib/utils'
 import { CardFeedback } from './CardFeedback'
 import { CardEvidence } from './CardEvidence'
@@ -17,6 +18,13 @@ const STATUS_MAP: Record<ImpactStatus, { label: string; className: string }> = {
 	not_analyzed: { label: 'не учтено', className: 'badge-unaccounted' },
 }
 
+const IMPLICIT_KIND: Partial<Record<ClaimBlock, CardClaim['kind']>> = {
+	what_happened: 'fact',
+	actions: 'ai',
+	bank_view: 'bank',
+	hypotheses: 'hypothesis',
+}
+
 interface HighlightCardProps {
 	item: HighlightItem
 	index: number
@@ -27,15 +35,20 @@ export const HighlightCard = ({ item }: HighlightCardProps) => {
 	const badge = STATUS_MAP[item.status] ?? STATUS_MAP.high_risk
 
 	const roleView = item.roleView
+	const href = safeExternalUrl(item.url)
 	const blocks = (Object.keys(CLAIM_BLOCK_LABELS) as ClaimBlock[]).filter(block => item.claims[block].length)
-	const hasDetails = Boolean(blocks.length || roleView?.forYou.length || roleView?.actions.length || item.citations.length)
+	const hasDetails = Boolean(blocks.length || roleView?.forYou.length || roleView?.actions.length || item.citations.length || item.withoutModel)
+	const notice = item.notice ?? (item.withoutModel && !isExpanded ? 'Карточка собрана без модели.' : undefined)
 
 	return (
 		<motion.div className='highlight-card'>
-			{item.notice && <p className='mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900'>{item.notice}</p>}
+			{notice && <p className='mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900'>{notice}</p>}
 			{/* Верхняя строка: бейдж статуса + дата */}
 			<div className='flex items-center justify-between gap-2 mb-3'>
-				<span className={cn('badge-base', badge.className)}>{badge.label}</span>
+				<div className='flex flex-wrap items-center gap-1.5'>
+					<span className={cn('badge-base', badge.className)}>{badge.label}</span>
+					<RelatedSourcesBadge items={item.sameEvent} />
+				</div>
 				<span className='badge-base bg-[#EFEFEF] border-none text-[#6C6C6C] text-xs tabular-nums'>
 					{item.publishedAt}
 				</span>
@@ -43,9 +56,9 @@ export const HighlightCard = ({ item }: HighlightCardProps) => {
 
 			{/* Заголовок события (из article.title) */}
 			<h3 className='text-[17px] font-semibold leading-snug text-[#222224] mb-2'>
-				{item.url && item.url !== '#' ? (
+				{href ? (
 					<a
-						href={item.url}
+						href={href}
 						target='_blank'
 						rel='noopener noreferrer'
 						className='no-underline group inline-flex items-baseline gap-1 text-[#222224] hover:text-[#EF3124] transition-colors'
@@ -62,7 +75,6 @@ export const HighlightCard = ({ item }: HighlightCardProps) => {
 			<p className='text-sm text-[#222224]/90 leading-relaxed'>
 				{item.summary}
 			</p>
-			<SameEventSources sources={item.sameEvent} />
 			{hasDetails && (
 				<>
 					<AnimatePresence initial={false}>
@@ -76,10 +88,13 @@ export const HighlightCard = ({ item }: HighlightCardProps) => {
 								className='overflow-hidden'
 							>
 								<div className='pt-4 mt-4 border-t border-neutral-200/80 flex flex-col gap-3'>
+									{item.withoutModel && (
+										<div><span className='badge-base border-none bg-[#EFEFEF] text-xs text-[#6C6C6C]'>без модели</span></div>
+									)}
 									{roleView && roleView.forYou.length > 0 && (
 										<div className='detail-box'>
-											<h4 className='font-semibold text-base mb-1.5'>Для вас ({roleView.title})</h4>
-											<ClaimList claims={roleView.forYou} citations={item.citations} />
+											<h4 className='font-semibold text-base mb-1.5'>Для вас (<span className='lowercase'>{roleView.title}</span>)</h4>
+											<ClaimList claims={roleView.forYou} citations={item.citations} implicitKind='ai' />
 										</div>
 									)}
 									{blocks.map(block => (
@@ -87,13 +102,18 @@ export const HighlightCard = ({ item }: HighlightCardProps) => {
 											<h4 className='font-semibold text-base mb-1.5'>
 												{block === 'why_important' && item.status === 'unaccounted' ? 'Почему не учтено' : CLAIM_BLOCK_LABELS[block]}
 											</h4>
-											<ClaimList claims={item.claims[block]} citations={item.citations} />
+											<ClaimList
+												claims={item.claims[block]}
+												citations={item.citations}
+												implicitKind={IMPLICIT_KIND[block]}
+												bulleted={block === 'actions' || block === 'hypotheses'}
+											/>
 										</div>
 									))}
 									{roleView && roleView.actions.length > 0 && (
 										<div className='detail-box'>
 											<h4 className='font-semibold text-base mb-1.5'>Рекомендации для вашей роли</h4>
-											<ClaimList claims={roleView.actions} citations={item.citations} />
+											<ClaimList claims={roleView.actions} citations={item.citations} implicitKind='ai' bulleted />
 										</div>
 									)}
 									<CardEvidence companyFeatures={item.companyFeatures} citations={item.citations} />

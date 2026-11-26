@@ -192,7 +192,7 @@ export const NewsFeedCard = ({
 							<span className='text-neutral-300' aria-hidden='true'>•</span>
 							<span
 								title={`Важность: ${item.rank} из 10`}
-								className={cn('rank-circle', getRankCircleClass(item.rank))}
+								className={cn('rank-circle font-normal', getRankCircleClass(item.rank))}
 							>
 								{item.rank}
 							</span>
@@ -201,7 +201,7 @@ export const NewsFeedCard = ({
 					{Boolean(item.sameEvent?.length) && (
 						<div className='inline-flex min-w-0 items-baseline gap-2'>
 							<span className='text-neutral-300' aria-hidden='true'>•</span>
-							<SameEventSources sources={item.sameEvent} compact />
+							<SameEventSources sources={item.sameEvent} />
 						</div>
 					)}
 					{item.pinned && <span className='sr-only'>Важное</span>}

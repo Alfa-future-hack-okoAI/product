@@ -53,8 +53,8 @@ function mapHighlight({ card, article, display, highlight, rank }: ImpactFeedIte
 		claims,
 		eventSummary: claims.what_happened[0]?.text || article.title,
 		roleView: roleView && { title: roleView.title, forYou: roleView.forYou.map(mapClaim), actions: roleView.actions.map(mapClaim) },
-		notice: highlight?.notice ?? ((highlight?.generatedBy ?? card.ml_card?.generated_by) === 'rules'
-			? 'Карточка собрана без модели.' : undefined),
+		withoutModel: (highlight?.generatedBy ?? card.ml_card?.generated_by) === 'rules',
+		notice: highlight?.notice ?? undefined,
 		sameEvent: [...related.values()],
 		disclaimer: card.disclaimer,
 		companyFeatures: highlight?.details?.reasoningBasis?.companyFeatures ?? [],
