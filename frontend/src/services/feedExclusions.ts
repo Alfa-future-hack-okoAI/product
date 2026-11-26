@@ -66,7 +66,8 @@ export const writeFeedExclusionSnapshots = (
 ): void => {
 	if (!key) return
 	if (key.startsWith('oko:feed-session:')) {
-		memorySnapshots.set(key, snapshots)
+		if (snapshots.length) memorySnapshots.set(key, snapshots)
+		else memorySnapshots.delete(key)
 		return
 	}
 	try {

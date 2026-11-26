@@ -54,12 +54,24 @@ export const NewsFeedPage = () => {
 	// Берем реальный ID активной компании из localStorage
 	const activeCompanyId = getSavedActiveCompanyId()
 
-	const exclusionStorageKey = activeCompanyId
-		? feedExclusionStorageKey(localStorage.getItem('user_id'), activeCompanyId) ??
-			feedSessionSnapshotKey(feedSessionId, activeCompanyId)
-		: null
+	// Появление user_id меняет только ключ кеша, а не загрузку ленты.
+	const getExclusionStorageKey = useCallback((userId = localStorage.getItem('user_id')) => {
+		if (!activeCompanyId) return null
+		const sessionKey = feedSessionSnapshotKey(feedSessionId, activeCompanyId)
+		const userKey = feedExclusionStorageKey(userId, activeCompanyId)
+		if (!userKey) return sessionKey
+
+		const sessionSnapshots = readFeedExclusionSnapshots(localStorage, sessionKey)
+		if (sessionSnapshots.length) {
+			const saved = readFeedExclusionSnapshots(localStorage, userKey)
+			writeFeedExclusionSnapshots(localStorage, userKey, sessionSnapshots.reduce(upsertFeedExclusionSnapshot, saved))
+			writeFeedExclusionSnapshots(localStorage, sessionKey, [])
+		}
+		return userKey
+	}, [activeCompanyId, feedSessionId])
 
 	const mergeSavedFeed = useCallback((serverItems: NewsFeedItem[], selectedPeriod: TimePeriod) => {
+		const exclusionStorageKey = getExclusionStorageKey()
 		const merged = mergeFeedWithExclusionSnapshots(
 			serverItems,
 			readFeedExclusionSnapshots(localStorage, exclusionStorageKey),
@@ -67,7 +79,7 @@ export const NewsFeedPage = () => {
 		)
 		writeFeedExclusionSnapshots(localStorage, exclusionStorageKey, merged.snapshots)
 		return merged.items
-	}, [exclusionStorageKey])
+	}, [getExclusionStorageKey])
 
 	const loadFeed = useCallback(async (selectedPeriod: TimePeriod, force = false) => {
 		if (actionPending.current) return
@@ -144,9 +156,12 @@ export const NewsFeedPage = () => {
 		const sequence = ++requestSequence.current
 		const isCurrentFeed = () => sequence === requestSequence.current &&
 			getSavedActiveCompanyId() === activeCompanyId
+		const actionUserId = localStorage.getItem('user_id')
 
 		try {
 			await sendFeedAction(activeCompanyId, item.id, action)
+			const userId = actionUserId ?? (isCurrentFeed() ? localStorage.getItem('user_id') : null)
+			const exclusionStorageKey = getExclusionStorageKey(userId)
 			const changesExclusion = action === 'hide' || action === 'unhide'
 			const update = changesExclusion
 				? { excluded: action === 'hide' }
