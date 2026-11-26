@@ -13,20 +13,21 @@ interface ChatMessageItemProps {
 	onSuggestion?: (text: string) => void
 }
 
-const MARK = /\[([A-ZА-Я]{1,2}\d+)\]/g
-const MARK_GROUP = /\[[A-ZА-Я]{1,2}\d+\](?:[ \t,;]*\[[A-ZА-Я]{1,2}\d+\])*/g
+const CITATION_LABEL = /[A-ZА-Я]{1,2}\d+/g
+const CITATION_LIST = String.raw`\[\s*${CITATION_LABEL.source}(?:\s*,\s*${CITATION_LABEL.source})*\s*\]`
+const CITATION_GROUP = new RegExp(String.raw`${CITATION_LIST}(?:[ \t,;]*${CITATION_LIST})*`, 'g')
 
-// Соседние метки заменяются одной группой источников на своём месте.
+// Метки [N1, N2] и [N1] [N2] заменяются одной группой источников на своём месте.
 // Источники без метки в тексте — после ответа; переносы строк сохраняются.
 const withCitations = (text: string, citations: AiSourceCitation[] = []) => {
 	const byLabel = new Map(citations.map(c => [c.label, c]))
 	const used = new Set<string>()
 	const parts: ReactNode[] = []
 	let last = 0
-	for (const group of text.matchAll(MARK_GROUP)) {
+	for (const group of text.matchAll(CITATION_GROUP)) {
 		parts.push(text.slice(last, group.index))
 		last = group.index + group[0].length
-		const sources = [...group[0].matchAll(MARK)].flatMap(([, label]) => {
+		const sources = (group[0].match(CITATION_LABEL) ?? []).flatMap(label => {
 			const source = byLabel.get(label)
 			if (!source) return []
 			used.add(source.id)
