@@ -9,7 +9,16 @@ import type { AiSourceCitation } from '@/types/ai'
 
 const previewClass = 'max-w-[calc(100vw-2rem)] rounded-2xl bg-white border-neutral-200/90 shadow-xl text-[#222224]'
 
-const getSourceTitle = (source: AiSourceCitation) => source.title || source.sourceName || source.label
+const isCompanySource = (source: AiSourceCitation) =>
+	source.id.startsWith('company:') || source.id.startsWith('user:') || /^C\d+$/i.test(source.label)
+
+const getSourceTitle = (source: AiSourceCitation) => {
+	const title = source.title || source.sourceName || source.label
+	if (!isCompanySource(source)) return title
+
+	const companyName = /^Профиль компании\s+(.+)$/i.exec(title.trim())?.[1]
+	return companyName?.replace(/\s+—\s+(?:Account-Service|данные организаторов \(CSV\)|со слов пользователя)$/i, '') ?? title
+}
 
 const sourceLink = (url: string) => ({
 	href: url,
@@ -18,8 +27,7 @@ const sourceLink = (url: string) => ({
 })
 
 const SourcePreview = ({ source }: { source: AiSourceCitation }) => {
-	const isCompany = source.id.startsWith('company:') || source.id.startsWith('user:') || /^C\d+$/i.test(source.label)
-	const tag = isCompany ? 'Профиль компании' : source.sourceName ??
+	const tag = isCompanySource(source) ? 'Профиль компании' : source.sourceName ??
 		(source.isBankAnalytics ? 'ЦМИ Альфа-Банк' : 'Источник СМИ')
 	const style = cn(
 		'block rounded-xl p-2 text-left no-underline transition-colors',
