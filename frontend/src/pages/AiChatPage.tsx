@@ -585,10 +585,15 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 		if (!container) return
 		if (scrollRestoreRef.current) {
 			const restore = scrollRestoreRef.current
-			if (container.contains(restore.entry)) {
-				container.scrollTo({ top: container.scrollTop + restore.entry.getBoundingClientRect().top - restore.top, behavior: 'instant' })
+			const restorePosition = () => {
+				if (scrollContainerRef.current !== container || !container.contains(restore.entry)) return
+				const delta = restore.entry.getBoundingClientRect().top - restore.top
+				container.scrollTo({ top: container.scrollTop + delta, behavior: 'instant' })
 			}
 			scrollRestoreRef.current = null
+			restorePosition()
+			// The browser may apply its own scroll anchoring after React's layout effect.
+			requestAnimationFrame(restorePosition)
 			return
 		}
 		if (shouldScrollBottomRef.current && !isLoadingChat) {
