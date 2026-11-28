@@ -57,14 +57,7 @@ const toNullableNumber = (val?: string | number | null): number | null => {
 	return isNaN(n) ? null : n
 }
 
-export const loginUser = async (
-	phone_number: string,
-	password: string,
-): Promise<AuthLoginResponse> => {
-	const { data } = await apiClient.post<AuthLoginResponse>('/auth/login', {
-		phone_number,
-		password,
-	})
+export const saveAuthSession = (data: AuthLoginResponse): void => {
 	localStorage.setItem('access_token', data.access_token)
 	localStorage.removeItem(ACTIVE_COMPANY_KEY)
 	localStorage.removeItem(ACTIVE_COMPANY_IS_INN_KEY)
@@ -74,6 +67,17 @@ export const loginUser = async (
 	if (data.refresh_token) {
 		localStorage.setItem('refresh_token', data.refresh_token)
 	}
+}
+
+export const loginUser = async (
+	phone_number: string,
+	password: string,
+): Promise<AuthLoginResponse> => {
+	const { data } = await apiClient.post<AuthLoginResponse>('/auth/login', {
+		phone_number,
+		password,
+	})
+	saveAuthSession(data)
 	return data
 }
 
@@ -85,8 +89,8 @@ export const logoutUser = (): void => {
 	localStorage.removeItem('user_id')
 	localStorage.removeItem('user_role')
 }
-export const fetchCurrentUser = async (): Promise<UserProfile> => {
-	const { data } = await apiClient.get<UserMeResponse>('/users/me')
+export const fetchCurrentUser = async (signal?: AbortSignal): Promise<UserProfile> => {
+	const { data } = await apiClient.get<UserMeResponse>('/users/me', { signal })
 	const fullName = [data.first_name, data.last_name]
 		.filter(Boolean)
 		.join(' ')
@@ -132,9 +136,11 @@ export const fetchUserCompanies = async (): Promise<AvailableCompanyItem[]> => {
 
 export const fetchCompanyDetail = async (
 	companyId: string,
+	signal?: AbortSignal,
 ): Promise<BackendCompanyDetailResponse> => {
 	const { data } = await apiClient.get<BackendCompanyDetailResponse>(
 		`/companies/${companyId}`,
+		{ signal },
 	)
 	return data
 }

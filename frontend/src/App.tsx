@@ -5,6 +5,8 @@ import { MainLayout } from '@/layouts/MainLayout'
 import { ProtectedRoute } from './components/router/ProtectedRoute'
 
 import { LoginPage } from '@/pages/LoginPage'
+import { AlfaEntryPage } from '@/pages/AlfaEntryPage'
+import { ALFA_ENTRY_PATH } from '@/constants/alfaIntegration'
 import { AiChatPage } from '@/pages/AiChatPage'
 import { AnalyticsSummaryPage } from '@/pages/AnalyticsPage'
 import { ProfilePage } from '@/pages/ProfilePage'
@@ -26,6 +28,7 @@ export default function App() {
 				{/* Контур авторизации */}
 				<Route element={<AuthLayout />}>
 					<Route path='/login' element={<LoginPage />} />
+					<Route path={ALFA_ENTRY_PATH} element={<AlfaEntryPage />} />
 				</Route>
 
 				{/* Основной рабочий контур */}

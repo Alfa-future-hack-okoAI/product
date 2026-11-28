@@ -1,10 +1,11 @@
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useState } from 'react'
 import { isAxiosError } from 'axios'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { loginUser } from '@/services/profileService'
 import { Input } from '@/components/ui/input'
 import { toast } from 'sonner'
+import { ALFA_ENTRY_PATH } from '@/constants/alfaIntegration'
 
 export const LoginPage = () => {
 	const [phone_number, setPhone] = useState('')
@@ -12,6 +13,7 @@ export const LoginPage = () => {
 	const [isLoading, setIsLoading] = useState(false)
 
 	const navigate = useNavigate()
+	const [searchParams] = useSearchParams()
 
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault()
@@ -19,7 +21,7 @@ export const LoginPage = () => {
 
 		try {
 			await loginUser(phone_number, password)
-			navigate('/profile')
+			navigate(searchParams.get('from') === 'alfa' ? ALFA_ENTRY_PATH : '/profile')
 		} catch (err) {
 			console.error('Ошибка авторизации:', err)
 			const detail = isAxiosError(err) ? err.response?.data?.detail : undefined
