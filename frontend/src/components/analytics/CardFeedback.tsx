@@ -13,15 +13,17 @@ const REASONS = [
 	'нет действия',
 ]
 
+// «нет» сохраняется сразу одним касанием; причина — по желанию, повторная оценка её дописывает
+// (ML хранит одну оценку на пару карточка × пользователь и заменяет прежнюю)
 export const CardFeedback = ({ cardId }: { cardId: string }) => {
-	const [state, setState] = useState<'idle' | 'ask_reason' | 'sent'>('idle')
+	const [state, setState] = useState<'idle' | 'not_useful' | 'sent'>('idle')
 	const [sending, setSending] = useState(false)
 
 	const send = async (useful: boolean, reason?: string) => {
 		setSending(true)
 		try {
 			await sendCardFeedback(cardId, useful, reason)
-			setState('sent')
+			setState(useful || reason ? 'sent' : 'not_useful')
 		} catch {
 			toast.error('Не удалось сохранить оценку карточки')
 		} finally {
@@ -31,6 +33,24 @@ export const CardFeedback = ({ cardId }: { cardId: string }) => {
 
 	if (state === 'sent')
 		return <div className='text-xs text-neutral-400'>Спасибо за обратную связь!</div>
+
+	if (state === 'not_useful')
+		return (
+			<div className='flex flex-wrap items-center gap-2 text-xs text-neutral-500'>
+				<span>Спасибо! Почему? (можно не отвечать)</span>
+				{REASONS.map(r => (
+					<button
+						key={r}
+						type='button'
+						onClick={() => send(false, r)}
+						disabled={sending}
+						className='filter-tab filter-tab-inactive text-xs'
+					>
+						{r}
+					</button>
+				))}
+			</div>
+		)
 
 	return (
 		<div className='flex flex-wrap items-center gap-2 text-xs text-neutral-500'>
@@ -45,28 +65,12 @@ export const CardFeedback = ({ cardId }: { cardId: string }) => {
 			</button>
 			<button
 				type='button'
-				onClick={() => setState('ask_reason')}
-				className={cn(
-					'filter-tab text-xs',
-					state === 'ask_reason'
-						? 'filter-tab-active text-xs'
-						: 'filter-tab-inactive',
-				)}
+				disabled={sending}
+				onClick={() => send(false)}
+				className={cn('filter-tab filter-tab-inactive text-xs')}
 			>
 				нет
 			</button>
-			{state === 'ask_reason' &&
-				REASONS.map(r => (
-					<button
-						key={r}
-						type='button'
-						onClick={() => send(false, r)}
-					disabled={sending}
-						className='filter-tab filter-tab-inactive text-xs'
-					>
-						{r}
-					</button>
-				))}
 		</div>
 	)
 }
