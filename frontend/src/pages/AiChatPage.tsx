@@ -23,6 +23,7 @@ import {
 } from '@/services/timelineService'
 import { getSavedActiveCompanyId, isSavedCompanyAddedByInn } from '@/services/profileService'
 import { AiDigestBlock } from '@/components/ai-chat/AiDigestBlock'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { ChatMessageItem } from '@/components/ai-chat/ChatMessageItem'
 import { SourceBadgeGroup } from '@/components/ai-chat/SourceBadge'
 import { AiAboutModal } from '@/components/modals/AiAboutModal'
@@ -151,7 +152,7 @@ export const AiChatPage = () => {
 	const companyId = getSavedActiveCompanyId()
 	const { search, key } = useLocation()
 	if (!companyId) return <Navigate to='/profile' replace />
-	return <AiChat key={`${scope}:${search}:${key}`} companyId={companyId} />
+	return <ErrorBoundary key={`${scope}:${search}:${key}`}><AiChat companyId={companyId} /></ErrorBoundary>
 }
 
 const AiChat = ({ companyId }: { companyId: string }) => {

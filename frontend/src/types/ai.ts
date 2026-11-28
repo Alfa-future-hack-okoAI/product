@@ -25,6 +25,11 @@ export interface DigestEntryCard {
 	status: string
 	level: string
 	statusLabel: string
+	// три строки карточки для дайджеста в чате (ML digest.with_lines); у дайджестов до 28.11 их нет
+	revision?: number | null
+	whatHappened?: string | null
+	forCompany?: string | null
+	check?: string | null
 }
 
 export interface DigestEntrySide {
