@@ -667,6 +667,15 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 	}
 
 	const hasPendingTurn = timelineItems.some(item => item.kind === 'turn' && item.turn.status === 'pending')
+	// Кнопки над полем ввода: на ходу удобнее нажать, чем набирать. Черновик ждёт подтверждения — «Применить» и «Отмена»
+	// (ML заканчивает такой ответ просьбой ответить «применить»), в разговоре о новости — вопросы о ней, иначе — общие.
+	const lastReply = [...visibleItems].reverse().find(item => item.kind === 'turn' && item.turn.response)
+	const lastReplyText = lastReply?.kind === 'turn' ? lastReply.turn.response?.content ?? '' : ''
+	const quickReplies = /«применить»/.test(lastReplyText)
+		? ['Применить', 'Отмена']
+		: contextFeedItemId
+			? ['Что мне сделать?', 'Объясни проще', 'Это точно касается меня?']
+			: ['Что главное сегодня?', 'Что мне сделать?', 'Что ты умеешь?']
 	const onChatScroll = () => {
 		const container = scrollContainerRef.current
 		if (container) isNearBottomRef.current = container.scrollHeight - container.scrollTop - container.clientHeight < 100
@@ -811,6 +820,15 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 						)}
 					</div>
 					<div className='shrink-0'>
+						{!isLoadingChat && conversationId && (
+							<div className='mb-2 flex flex-wrap gap-2 px-4 sm:px-6' aria-label='Быстрые ответы'>
+								{quickReplies.map(text => (
+									<button key={text} type='button' disabled={isGenerating || hasPendingTurn} onClick={() => handleSuggestion(text)} className='citation-pill cursor-pointer disabled:opacity-50'>
+										{text}
+									</button>
+								))}
+							</div>
+						)}
 						<form onSubmit={handleSendMessage} className='ai-input-wrapper'>
 							<input
 								type='text'

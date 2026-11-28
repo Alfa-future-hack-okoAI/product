@@ -54,7 +54,7 @@ function mapHighlight({ card, article, display, highlight, rank }: ImpactFeedIte
 		level: card.level,
 		claims,
 		eventSummary: claims.what_happened[0]?.text || article.title,
-		roleView: roleView && { title: roleView.title, forYou: roleView.forYou.map(mapClaim), actions: roleView.actions.map(mapClaim) },
+		roleView: roleView && { title: roleView.title, forYou: roleView.forYou.map(mapClaim), actions: roleView.actions.map(mapClaim), brief: roleView.brief ?? null },
 		withoutModel: (highlight?.generatedBy ?? card.ml_card?.generated_by) === 'rules',
 		notice: highlight?.notice ?? undefined,
 		sameEvent: [...related.values()],

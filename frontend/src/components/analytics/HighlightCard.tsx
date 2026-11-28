@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils'
 import { CardFeedback } from './CardFeedback'
 import { CardEvidence } from './CardEvidence'
 import { ClaimList } from './ClaimList'
+import { ForwardButton } from './ForwardButton'
 
 const STATUS_MAP: Record<ImpactStatus, { label: string; className: string }> = {
 	high_risk: { label: 'высокий риск', className: 'badge-risk' },
@@ -119,6 +120,12 @@ export const HighlightCard = ({ item }: HighlightCardProps) => {
 									<CardEvidence companyFeatures={item.companyFeatures} citations={item.citations} />
 									<div className='flex flex-wrap items-center justify-between gap-2'>
 										<CardFeedback cardId={item.id} />
+									<ForwardButton content={{
+										title: item.title,
+										summary: roleView?.brief?.summary || roleView?.forYou[0]?.text || item.summary,
+										action: roleView?.brief?.action || roleView?.actions[0]?.text || item.claims.actions[0]?.text,
+										url: item.url || window.location.origin,
+									}} />
 										<Link className='text-xs text-[#900013] hover:underline' to={`/ai?${new URLSearchParams({
 											contextFeedItemId: item.newsId, title: item.title, cardId: item.id,
 											revision: String(item.revision), contextVersion: item.contextVersion,

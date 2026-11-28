@@ -14,6 +14,7 @@ import { BusinessProfileModal } from '@/components/profile/BusinessProfileModal'
 import { AnalysisNotice } from '@/components/analytics/AnalysisNotice'
 import { ensureCompanyAnalysis, analysisErrorMessage } from '@/services/preparationService'
 import { toast } from 'sonner'
+import { ContactsSection } from '@/components/profile/ContactsSection'
 
 export const ProfilePage = () => {
 	const [data, setData] = useState<ProfileCompanyResponse | null>(null)
@@ -128,6 +129,7 @@ export const ProfilePage = () => {
 						vulnerabilities={data.vulnerabilities}
 					/>
 				)}
+				<ContactsSection />
 			</div>
 		</div>
 	)
