@@ -26,7 +26,7 @@ export const fetchAiDigest = async (companyId: string): Promise<AiDigestResponse
 
 const PERIOD_TEXT: Record<TimePeriod, string> = { '24h': 'за сутки', '3d': 'за 3 дня', '7d': 'за неделю' }
 
-interface AnalyticsReport {
+export interface AnalyticsReport {
 	content: string
 	citations: AiSourceCitation[]
 	suggestions: string[]
@@ -36,8 +36,9 @@ export async function fetchAnalyticsReport(
 	companyId: string,
 	period: TimePeriod,
 	requestId?: string,
+	options?: { signal?: AbortSignal },
 ): Promise<AnalyticsReport> {
-	const data = await fetchNewsSummary(companyId, period, requestId)
+	const data = await fetchNewsSummary(companyId, period, requestId, { signal: options?.signal })
 	const top = data.highlights.slice(0, 5)
 	const when = PERIOD_TEXT[period]
 	if (!top.length) {

@@ -5,6 +5,7 @@ interface TypewriterTextProps {
 	speed?: number // мс на 1 символ
 	onComplete?: () => void
 	className?: string
+	animate?: boolean
 }
 
 export const TypewriterText = ({
@@ -12,6 +13,7 @@ export const TypewriterText = ({
 	speed = 12,
 	onComplete,
 	className,
+	animate = true,
 }: TypewriterTextProps) => {
 	const [displayedCount, setDisplayedCount] = useState(0)
 	// onComplete меняет состояние родителя: вызываем его из эффекта, а не внутри setState —
@@ -22,7 +24,7 @@ export const TypewriterText = ({
 	}, [onComplete])
 
 	useEffect(() => {
-		if (!text) return
+		if (!animate || !text) return
 		let shown = 0
 		const interval = setInterval(() => {
 			// Печатаем по 2 символа за тик для естественной скорости LLM
@@ -35,7 +37,7 @@ export const TypewriterText = ({
 		}, speed)
 
 		return () => clearInterval(interval)
-	}, [text, speed])
+	}, [animate, text, speed])
 
-	return <span className={className}>{text.slice(0, displayedCount)}</span>
+	return <span className={className}>{animate ? text.slice(0, displayedCount) : text}</span>
 }

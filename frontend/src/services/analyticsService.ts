@@ -78,10 +78,11 @@ export async function fetchNewsSummary(
 	companyId: string,
 	period: TimePeriod,
 	requestId?: string,
-	options?: { waitForPreparation?: boolean },
+	options?: { waitForPreparation?: boolean; signal?: AbortSignal },
 ): Promise<NewsSummaryResponse> {
 	const read = async () => (await impactClient.get<ImpactView>('/summary', {
 		params: { company_id: companyId, period, collapse: true, request_id: requestId },
+		signal: options?.signal,
 	})).data
 	const data = requestId || options?.waitForPreparation === false ? await read() : await readPreparedView(companyId, read)
 	const calculatedAt = data.calculated_at ?? data.analysis?.processing.finished_at

@@ -1,20 +1,25 @@
 import type { AiDigestResponse } from '@/types/ai'
 import { TypewriterText } from './TypewriterText'
 import { SourceBadgeGroup } from './SourceBadge'
+import { formatDateTime } from '@/lib/format'
 
 interface AiDigestBlockProps {
 	digest: AiDigestResponse
+	animate?: boolean
 }
 
-export const AiDigestBlock = ({ digest }: AiDigestBlockProps) => {
+export const AiDigestBlock = ({ digest, animate = false }: AiDigestBlockProps) => {
 	return (
 		<div className='text-[#222224] space-y-4 mb-6'>
-			<h2 className='text-[19px] font-semibold'>
-				Утренний дайджест и рекомендации
-			</h2>
+			<div className='flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1'>
+				<h2 className='text-[19px] font-semibold'>Дайджест и рекомендации</h2>
+				<time dateTime={digest.createdAt} className='text-xs text-neutral-400'>
+					{formatDateTime(digest.createdAt)}
+				</time>
+			</div>
 
 			<p className='text-[15px] leading-relaxed'>
-				<TypewriterText text={digest.greeting} speed={8} />
+				<TypewriterText text={digest.greeting} speed={8} animate={animate} />
 			</p>
 
 			{/* Ключевой триггер из новостей */}
