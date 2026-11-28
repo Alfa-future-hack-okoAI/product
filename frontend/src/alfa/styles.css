@@ -1,3 +1,17 @@
+@font-face {
+  font-family: "Factor A";
+  src: url("../assets/fonts/FactorA-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Factor A";
+  src: url("../assets/fonts/FactorAMedium-Regular.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+
 body {
   margin: 0;
   background: #f0f1f3;
@@ -12,6 +26,33 @@ body {
   display: block;
   width: 100%;
   height: auto;
+}
+
+.alfa-widget {
+  position: absolute;
+  top: 18.41216%;
+  left: 77.79349%;
+  width: 18.03395%;
+  height: 42.69426%;
+  box-sizing: border-box;
+  padding: 1.52vw 1.46vw;
+  border-radius: 1.15vw;
+  background: #410000 url("/alfa/widget-background.png") center / cover no-repeat;
+  color: #fff5f5;
+  font-family: "Factor A", Arial, sans-serif;
+}
+
+.alfa-widget h1 {
+  margin: 0;
+  font-size: 0.91vw;
+  font-weight: 500;
+  line-height: 1.05;
+}
+
+.alfa-widget p {
+  margin: 0.73vw 0 0;
+  font-size: 0.67vw;
+  line-height: 1.1;
 }
 
 .alfa-entry__link {
@@ -30,6 +71,15 @@ body {
   top: 54.296875%;
   width: 15.116279%;
   height: 3.90625%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  border-radius: 0.52vw;
+  background: linear-gradient(100deg, #851934 28%, #6d1b2e 61%, #381e25 84%, #561d2a);
+  color: #fff5f5;
+  font: 500 0.76vw "Factor A", Arial, sans-serif;
+  text-decoration: none;
 }
 
 .alfa-entry__link--sidebar {

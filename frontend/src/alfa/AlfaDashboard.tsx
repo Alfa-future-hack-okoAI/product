@@ -110,7 +110,9 @@ export const AlfaDashboard = () => {
 
 	return (
 		<>
-			<a className='alfa-entry__link alfa-entry__link--primary' href={entryUrl} aria-label='Перейти в Альфа Око' />
+			<a className='alfa-entry__link alfa-entry__link--primary' href={entryUrl}>
+				Перейти в Альфа Око <span aria-hidden='true'>→</span>
+			</a>
 			<a className='alfa-entry__link alfa-entry__link--sidebar' href={entryUrl} aria-label='Альфа Око' />
 			<div className='alfa-control alfa-control--company'>
 				{!originalHeader && (
