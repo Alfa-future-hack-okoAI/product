@@ -30,10 +30,23 @@ const clean = (value: unknown): string =>
 
 const sameText = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
+const HOOK_MAX = 90
+
+// Полное действие роли длинное (около 190 знаков) — для заголовка берётся его первая смысловая часть.
+// Короткая плашка ML (brief.action) не режется.
+export function shorten(text: string, max = HOOK_MAX): string {
+	if (text.length <= max) return text
+	const cuts = [' (', ', ', ' — ', '; ', ': ', ' и ']
+		.map(mark => text.indexOf(mark, 25))
+		.filter(at => at > 0 && at <= max)
+	const at = cuts.length ? Math.min(...cuts) : text.lastIndexOf(' ', max)
+	return at > 0 ? text.slice(0, at).replace(/[.;:,]+$/u, '') : text.slice(0, max)
+}
+
 export function toStory(item: HighlightItem): AlfaStory | null {
 	const brief = item.roleView?.brief
-	const action = clean(brief?.action) || clean(item.roleView?.actions?.[0]?.text) || clean(item.claims?.actions?.[0]?.text)
-	const happened = clean(brief?.whatHappened) || clean(item.eventSummary) || clean(item.title)
+	const action = clean(brief?.action) || shorten(clean(item.roleView?.actions?.[0]?.text) || clean(item.claims?.actions?.[0]?.text))
+	const happened = clean(brief?.whatHappened) || shorten(clean(item.eventSummary) || clean(item.title), 140)
 	// Без действия крючком становится само событие, а под ним — заголовок новости
 	const hook = action || happened
 	let what = action ? happened : clean(item.title)

@@ -7,7 +7,7 @@ const source = readFileSync(new URL('../src/alfa/stories.ts', import.meta.url), 
 const code = ts.transpileModule(source, {
 	compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext },
 }).outputText
-const { selectStories, storyChatParams } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
+const { selectStories, storyChatParams, shorten } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
 
 const item = (id, status, extra = {}) => ({
 	id, newsId: 'n' + id, title: 'Заголовок ' + id, revision: 2, contextVersion: 'v1', status,
@@ -46,4 +46,12 @@ test('chat link carries the card so the chat opens a conversation about it', () 
 	assert.equal(params.get('contextFeedItemId'), 'nc1')
 	assert.equal(params.get('cardId'), 'c1')
 	assert.equal(params.get('revision'), '2')
+})
+
+test('a long role action is cut at its first clause, the short brief is kept whole', () => {
+	const long = 'Поручите финансовому блоку проверить условия действующего кредита (фиксированная или плавающая ставка, даты пересмотра) и оценить целесообразность фиксации ставки'
+	assert.equal(shorten(long), 'Поручите финансовому блоку проверить условия действующего кредита')
+	const [story] = selectStories([item('a', 'high_risk', { roleView: { title: '', forYou: [], actions: [{ text: long }] } })])
+	assert.equal(story.hook, 'Поручите финансовому блоку проверить условия действующего кредита')
+	assert.equal(shorten('Коротко'), 'Коротко')
 })
