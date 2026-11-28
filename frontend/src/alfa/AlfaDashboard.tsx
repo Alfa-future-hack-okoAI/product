@@ -3,7 +3,10 @@ import { ALFA_COMPANY_ID, ALFA_DASHBOARD_LOGIN_PATH, ALFA_DEFAULT_USER, ALFA_DEM
 import { loadAlfaContext, requestLocalAlfaSession, selectAlfaCompany } from '@/services/alfaService'
 import { saveAuthSession } from '@/services/profileService'
 import { fetchLatestSavedDigest } from '@/services/timelineService'
+import { fetchNewsSummary } from '@/services/analyticsService'
 import type { AiDigestResponse } from '@/types/ai'
+import { AlfaOkoWidget } from './AlfaOkoWidget'
+import { selectStories, type AlfaStory } from './stories'
 
 const digestExcerpt = (digest: AiDigestResponse) => {
 	const text = [
@@ -21,7 +24,7 @@ type AlfaContext = Awaited<ReturnType<typeof loadAlfaContext>>
 
 export const AlfaDashboard = () => {
 	const [context, setContext] = useState<AlfaContext | null>(null)
-	const [preview, setPreview] = useState<{ companyId: string; text: string; hasDigest?: boolean }>()
+	const [preview, setPreview] = useState<{ companyId: string; text: string; hasDigest?: boolean; stories: AlfaStory[] }>()
 	const [sessionStatus, setSessionStatus] = useState('Загружаем дайджест…')
 	const [switchingUser, setSwitchingUser] = useState(false)
 	const [switchError, setSwitchError] = useState('')
@@ -58,16 +61,21 @@ export const AlfaDashboard = () => {
 		if (!company?.isSynthetic || switchingUser) return
 		const controller = new AbortController()
 		const { signal } = controller
-		void fetchLatestSavedDigest(company.id, signal).then(digest => {
+		// Сторис — по карточкам сводки за неделю; пока сводки нет — фрагмент сохранённого дайджеста
+		const stories = fetchNewsSummary(company.id, '7d', undefined, { waitForPreparation: false, signal })
+			.then(summary => selectStories(summary.highlights))
+			.catch(() => [] as AlfaStory[])
+		const excerpt = fetchLatestSavedDigest(company.id, signal)
+			.then(digest => (digest && digestExcerpt(digest)) || '')
+			.catch(() => '')
+		void Promise.all([stories, excerpt]).then(([items, text]) => {
 			if (signal.aborted) return
-			const excerpt = digest && digestExcerpt(digest)
 			setPreview({
 				companyId: company.id,
-				text: excerpt || 'Для этой компании пока нет дайджеста.',
-				hasDigest: Boolean(excerpt),
+				stories: items,
+				text: text || 'Свежих карточек для компании пока нет. Око подготовит их после утреннего анализа.',
+				hasDigest: Boolean(text),
 			})
-		}).catch(() => {
-			if (!signal.aborted) setPreview({ companyId: company.id, text: 'Не удалось загрузить дайджест.' })
 		})
 		return () => controller.abort()
 	}, [company, switchingUser])
@@ -105,14 +113,13 @@ export const AlfaDashboard = () => {
 	const originalHeader = !context || (context.demoUser?.id === ALFA_DEFAULT_USER && company?.id === ALFA_COMPANY_ID)
 	const selectedPreview = company && preview?.companyId === company.id ? preview : undefined
 	const previewText = switchingUser ? 'Переключаем пользователя…' : switchError || (!company ? sessionStatus :
-		!company.isSynthetic ? 'Дайджест для этой компании недоступен.' : selectedPreview?.text ?? 'Загружаем дайджест…')
+		!company.isSynthetic ? 'Для компании, добавленной по ИНН, аналитика пока недоступна.' : selectedPreview?.text ?? 'Загружаем главное за неделю…')
+	const stories = !switchingUser && !switchError ? selectedPreview?.stories ?? [] : []
 	const entryUrl = switchingUser ? undefined : ALFA_ENTRY_PATH
 
 	return (
 		<>
-			<a className='alfa-entry__link alfa-entry__link--primary' href={entryUrl}>
-				Перейти в Альфа Око <span aria-hidden='true'>→</span>
-			</a>
+			<AlfaOkoWidget key={company?.id ?? 'none'} stories={stories} entryUrl={entryUrl} fallback={previewText} />
 			<a className='alfa-entry__link alfa-entry__link--sidebar' href={entryUrl} aria-label='Альфа Око' />
 			<div className='alfa-control alfa-control--company'>
 				{!originalHeader && (
@@ -134,10 +141,6 @@ export const AlfaDashboard = () => {
 					<option value='' disabled>Выберите пользователя</option>
 					{ALFA_DEMO_USERS.map(user => <option key={user.id} value={user.id}>{user.role} · {user.id}</option>)}
 				</select>
-			</div>
-			<div className='alfa-digest-preview' role='status'>
-				{selectedPreview?.hasDigest && !switchingUser && !switchError && <strong>Из дайджеста</strong>}
-				<p>{previewText}</p>
 			</div>
 		</>
 	)

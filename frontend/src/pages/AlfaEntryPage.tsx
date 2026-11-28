@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { ALFA_DASHBOARD_PATH, ALFA_LOGIN_PATH } from '@/constants/alfaIntegration'
 import { loadAlfaContext, requestLocalAlfaSession, selectAlfaCompany } from '@/services/alfaService'
 import { saveAuthSession } from '@/services/profileService'
@@ -7,6 +7,8 @@ import type { AuthLoginResponse } from '@/types/profile'
 
 export const AlfaEntryPage = () => {
 	const navigate = useNavigate()
+	// из сторис виджета приходит карточка (contextFeedItemId, cardId…) — чат открывает разговор о ней
+	const { search } = useLocation()
 	const demoSession = useRef<Promise<AuthLoginResponse | null> | null>(null)
 	const [error, setError] = useState('')
 
@@ -35,14 +37,14 @@ export const AlfaEntryPage = () => {
 			}
 
 			selectAlfaCompany(company)
-			navigate('/ai', { replace: true })
+			navigate(`/ai${search}`, { replace: true })
 		}
 
 		void openDigest().catch(() => {
 			if (!signal.aborted) setError('Не удалось открыть дайджест.')
 		})
 		return () => controller.abort()
-	}, [navigate])
+	}, [navigate, search])
 
 	return (
 		<div className='flex w-full max-w-xl flex-col gap-4 rounded-3xl bg-white px-8 py-16 text-center'>

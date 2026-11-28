@@ -203,3 +203,129 @@ body {
     min-height: 32px;
   }
 }
+
+/* Виджет «Альфа Око»: сторис по главным карточкам недели (макет дизайнеров). Размеры — доли ширины виджета. */
+.alfa-widget.alfa-oko {
+  container-type: inline-size;
+  padding: 0;
+  overflow: hidden;
+}
+
+.alfa-oko__inner {
+  position: relative;
+  height: 100%;
+  padding: 8.6cqw 6.2cqw 0;
+}
+
+.alfa-oko__bars {
+  position: absolute;
+  top: 2cqw;
+  left: 6.2cqw;
+  right: 6.2cqw;
+  display: flex;
+  gap: 1.2cqw;
+}
+
+.alfa-oko__bars button {
+  flex: 1;
+  box-sizing: content-box;
+  height: max(2px, 0.8cqw);
+  padding: 1.4cqw 0;
+  border: 0;
+  border-radius: 1cqw;
+  background: #ffffff40;
+  background-clip: content-box;
+  cursor: pointer;
+}
+
+.alfa-oko__bars i {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: 1cqw;
+  background: #fff;
+}
+
+.alfa-oko__bars .is-done i {
+  width: 100%;
+}
+
+.alfa-oko__bars .is-on i {
+  animation: alfa-oko-fill linear forwards;
+}
+
+@keyframes alfa-oko-fill {
+  to { width: 100%; }
+}
+
+.alfa-oko__slide {
+  cursor: pointer;
+  animation: alfa-oko-in 0.35s ease-out;
+}
+
+@keyframes alfa-oko-in {
+  from { opacity: 0; transform: translateY(1.5cqw); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alfa-oko__slide { animation: none; }
+}
+
+.alfa-oko .alfa-oko__brand {
+  font-size: 4.9cqw;
+  font-weight: 500;
+  line-height: 1.1;
+}
+
+.alfa-oko__label--risk { color: #ffd2cf; }
+.alfa-oko__label--opportunity { color: #b6f5cf; }
+
+.alfa-oko .alfa-oko__hook {
+  display: -webkit-box;
+  margin: 7.5cqw 0 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  font-size: 7.4cqw;
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.alfa-oko .alfa-oko__what {
+  display: -webkit-box;
+  margin: 5cqw 0 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: 4.15cqw;
+  line-height: 1.25;
+  opacity: 0.92;
+}
+
+.alfa-oko__button {
+  position: absolute;
+  left: 6.2cqw;
+  right: 6.2cqw;
+  bottom: 7cqw;
+  height: 12.3cqw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2.4cqw;
+  border-radius: 2.3cqw;
+  background: #ffffff21;
+  color: #fff;
+  font-size: 5.2cqw;
+  text-decoration: none;
+  transition: background 0.15s;
+}
+
+.alfa-oko__button:hover { background: #ffffff33; }
+
+.alfa-oko__button:focus-visible,
+.alfa-oko__bars button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
