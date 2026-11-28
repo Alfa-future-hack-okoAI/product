@@ -1,5 +1,5 @@
 import axios, { type AxiosInstance, type AxiosRequestConfig } from 'axios'
-import { ALFA_ENTRY_PATH, ALFA_LOGIN_PATH } from '@/constants/alfaIntegration'
+import { ALFA_DASHBOARD_LOGIN_PATH, ALFA_DASHBOARD_PATH, ALFA_ENTRY_PATH, ALFA_LOGIN_PATH } from '@/constants/alfaIntegration'
 
 export const apiClient = axios.create({
 	baseURL: '/api/account-service',
@@ -32,7 +32,9 @@ const logout = () => {
 	localStorage.removeItem('refresh_token')
 	localStorage.removeItem('user_id')
 	localStorage.removeItem('user_role')
-	window.location.href = window.location.pathname === ALFA_ENTRY_PATH ? ALFA_LOGIN_PATH : '/login'
+	const path = window.location.pathname
+	window.location.href = path === ALFA_DASHBOARD_PATH ? ALFA_DASHBOARD_LOGIN_PATH :
+		path === ALFA_ENTRY_PATH ? ALFA_LOGIN_PATH : '/login'
 }
 
 // 1. Автоматически подставляем access_token в заголовок Authorization

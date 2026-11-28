@@ -99,6 +99,34 @@ export const fetchConversationTimeline = async (
 	}
 }
 
+export const fetchLatestSavedDigest = async (companyId: string, signal?: AbortSignal) => {
+	type ConversationPage = { items: DefaultConversation[]; next_cursor: string | null }
+	const conversations: DefaultConversation[] = []
+	let cursor: string | null = null
+	do {
+		const { data }: { data: ConversationPage } = await insightClient.get<ConversationPage>('/conversations', {
+			params: { company_id: companyId, cursor }, signal,
+		})
+		conversations.push(...data.items)
+		cursor = data.next_cursor
+	} while (cursor)
+
+	// Дайджест публикуется в основной диалог, но список включает и прежние диалоги.
+	conversations.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
+	for (const conversation of conversations) {
+		let page = await fetchConversationTimeline(conversation.conversation_id, companyId, undefined, signal)
+		for (;;) {
+			const latest = page.items.findLast(item => item.kind === 'digest')
+			if (latest?.kind === 'digest') return latest.digest
+			if (!page.previousCursor) break
+			page = await fetchConversationTimeline(
+				conversation.conversation_id, companyId, { before: page.previousCursor }, signal,
+			)
+		}
+	}
+	return null
+}
+
 const turnProgress = { pending: 0, outcome_unknown: 1, completed: 2 } as const
 
 export const mergeTimelineItems = (...pages: TimelineItem[][]): TimelineItem[] => {

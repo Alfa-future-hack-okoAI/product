@@ -102,6 +102,7 @@ export const fetchCurrentUser = async (signal?: AbortSignal): Promise<UserProfil
 
 	return {
 		id: data.id,
+		externalId: data.external_id,
 		name: orDash(fullName),
 		phone: orDash(data.phone_number),
 		role: orDash(data.role),
@@ -109,12 +110,12 @@ export const fetchCurrentUser = async (signal?: AbortSignal): Promise<UserProfil
 	}
 }
 
-export const fetchUserCompanies = async (): Promise<AvailableCompanyItem[]> => {
+export const fetchUserCompanies = async (signal?: AbortSignal): Promise<AvailableCompanyItem[]> => {
 	type CompanyItem = Pick<BackendCompanyDetailResponse, 'id' | 'name' | 'inn' | 'source' | 'profile_status'>
 	const list: CompanyItem[] = []
 	for (let page = 1; ; page++) {
 		const { data } = await apiClient.get<CompanyItem[] | { items: CompanyItem[]; total: number }>(
-			'/companies', { params: { page, page_size: 100 } },
+			'/companies', { params: { page, page_size: 100 }, signal },
 		)
 		const items = Array.isArray(data) ? data : data.items || []
 		list.push(...items)

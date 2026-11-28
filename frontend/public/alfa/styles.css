@@ -1,6 +1,7 @@
 body {
   margin: 0;
   background: #f0f1f3;
+  font-family: Arial, sans-serif;
 }
 
 .alfa-entry {
@@ -38,6 +39,106 @@ body {
   height: 4.654948%;
 }
 
+.alfa-control {
+  position: absolute;
+  top: 0.45%;
+  height: 4.6%;
+  border-radius: 6px;
+}
+
+.alfa-control:focus-within {
+  outline: 2px solid #005bc4;
+  outline-offset: 2px;
+}
+
+.alfa-control--company {
+  left: 70.5%;
+  width: 14.3%;
+}
+
+.alfa-control--user {
+  left: 85.95%;
+  width: 7.95%;
+}
+
+.alfa-control select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.alfa-control select:disabled {
+  cursor: default;
+}
+
+.alfa-company-label {
+  position: absolute;
+  inset: 0 0 0 22%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.1em;
+  background: #eff0f2;
+  color: #202126;
+  font-size: clamp(5px, 0.86vw, 48px);
+}
+
+.alfa-company-label strong,
+.alfa-company-label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.alfa-company-label span {
+  color: #747882;
+  font-size: 0.8em;
+}
+
+.alfa-digest-preview {
+  position: absolute;
+  left: 79.25%;
+  top: 32.5%;
+  width: 15.1%;
+  box-sizing: border-box;
+  padding: 0.7em 0.8em;
+  border-radius: 0.55em;
+  background: #25060665;
+  color: #fff3f4;
+  font-size: clamp(10px, 0.72vw, 40px);
+  line-height: 1.35;
+}
+
+.alfa-digest-preview p {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.alfa-digest-preview strong + p {
+  margin-top: 0.3em;
+}
+
+@media (max-width: 740px) {
+  .alfa-entry {
+    margin-bottom: 6rem;
+  }
+
+  .alfa-digest-preview {
+    top: 100%;
+    right: 0;
+    left: 0;
+    width: auto;
+    margin: 0.75rem;
+    background: #590c1b;
+    font-size: 0.875rem;
+  }
+}
+
 @media (pointer: coarse) {
   .alfa-entry__link::after {
     content: "";
@@ -46,5 +147,9 @@ body {
     top: 50%;
     height: max(100%, 44px);
     transform: translateY(-50%);
+  }
+
+  .alfa-control select {
+    min-height: 32px;
   }
 }

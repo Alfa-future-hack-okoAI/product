@@ -5,7 +5,7 @@ import { Field, FieldLabel } from '@/components/ui/field'
 import { loginUser } from '@/services/profileService'
 import { Input } from '@/components/ui/input'
 import { toast } from 'sonner'
-import { ALFA_ENTRY_PATH } from '@/constants/alfaIntegration'
+import { ALFA_DASHBOARD_PATH, ALFA_ENTRY_PATH } from '@/constants/alfaIntegration'
 
 export const LoginPage = () => {
 	const [phone_number, setPhone] = useState('')
@@ -21,7 +21,12 @@ export const LoginPage = () => {
 
 		try {
 			await loginUser(phone_number, password)
-			navigate(searchParams.get('from') === 'alfa' ? ALFA_ENTRY_PATH : '/profile')
+			const from = searchParams.get('from')
+			if (from === 'alfa-dashboard') {
+				window.location.replace(ALFA_DASHBOARD_PATH)
+				return
+			}
+			navigate(from === 'alfa' ? ALFA_ENTRY_PATH : '/profile')
 		} catch (err) {
 			console.error('Ошибка авторизации:', err)
 			const detail = isAxiosError(err) ? err.response?.data?.detail : undefined

@@ -5,19 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f0f1f3">
     <title>Альфа-Бизнес — обзор</title>
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="/alfa/styles.css">
   </head>
   <body>
     <main class="alfa-entry">
       <img
         class="alfa-entry__image"
-        src="dashboard.png"
+        src="/alfa/dashboard.png"
         width="5504"
         height="3072"
         alt="Демонстрационный экран Альфа-Бизнеса для компании «Гидагени»"
       >
-      <a class="alfa-entry__link alfa-entry__link--primary" href="/alfa/connect" aria-label="Перейти в Альфа Око"></a>
-      <a class="alfa-entry__link alfa-entry__link--sidebar" href="/alfa/connect" aria-label="Альфа Око"></a>
+      <div id="alfa-dashboard"></div>
     </main>
+    <script type="module" src="/src/alfa/main.tsx"></script>
   </body>
 </html>
