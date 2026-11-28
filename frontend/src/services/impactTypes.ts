@@ -1,6 +1,13 @@
 import type { ImpactStatus, SameEventItem } from '@/types/news'
 import type { CardClaim, CardCitation, CardClaims, ChainLink } from '@/types/analytics'
 
+// Плашка карточки для беглого чтения (ML roleView.brief): любое поле может отсутствовать
+export interface CardBrief {
+	whatHappened?: string
+	action?: string
+	summary?: string
+}
+
 export interface ImpactClaim extends Omit<CardClaim, 'sourceIds' | 'chain'> {
 	source_ids?: string[]
 	chain?: (Omit<ChainLink, 'sourceIds'> & { source_ids: string[] })[]
@@ -64,7 +71,7 @@ export interface ImpactFeedItem {
 		generatedBy?: 'llm' | 'rules'
 		notice?: string | null
 		sameEvent?: SameEventItem[]
-		roleView?: { title: string; forYou: ImpactClaim[]; actions: ImpactClaim[] } | null
+		roleView?: { title: string; forYou: ImpactClaim[]; actions: ImpactClaim[]; brief?: CardBrief | null } | null
 		details?: { citations?: CardCitation[]; claims?: Partial<CardClaims>; reasoningBasis?: { companyFeatures?: string[] } }
 	} | null
 }
