@@ -46,7 +46,7 @@ export const HighlightCard = ({ item }: HighlightCardProps) => {
 			{/* Верхняя строка: бейдж статуса + дата */}
 			<div className='flex items-center justify-between gap-2 mb-3'>
 				<div className='flex flex-wrap items-center gap-1.5'>
-					<span className={cn('badge-base', badge.className)}>{badge.label}</span>
+					<span className={cn('badge-base', badge.className)}>{item.statusLabel ?? badge.label}</span>
 					<RelatedSourcesBadge items={item.sameEvent} />
 				</div>
 				<span className='badge-base bg-[#EFEFEF] border-none text-[#6C6C6C] text-xs tabular-nums'>

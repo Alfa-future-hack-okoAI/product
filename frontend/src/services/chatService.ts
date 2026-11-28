@@ -71,30 +71,16 @@ export const sendChatMessage = async (
 	submission: ChatSubmission,
 	signal?: AbortSignal,
 ): Promise<ChatReply> => {
+	signal?.throwIfAborted()
 	await ensureCompanyAnalysis(companyId, { resumeOnly: true })
-	const storageKey = conversationKey(companyId)
-	for (let attempt = 0; ; attempt++) {
-		try {
-			const { data } = await insightClient.post<ChatReply>('/chat', submission.bodyBytes, {
-				headers: { 'Content-Type': 'application/json', 'Idempotency-Key': submission.idempotencyKey },
-				transformRequest: [(body: unknown) => body],
-				timeout: 215_000,
-				signal,
-			})
-			if (data.conversation_id) localStorage.setItem(storageKey, data.conversation_id)
-			return { ...data, citations: chatCitations(data.citations) }
-		} catch (error) {
-			if (!isAxiosError(error)) throw error
-			const returnedId = error.response?.headers['x-conversation-id']
-			if (typeof returnedId === 'string') localStorage.setItem(storageKey, returnedId)
-			const status = error.response?.status
-			const code = error.response?.data?.error?.code
-			if (code === 'outcome_unknown') {
-				throw error
-			}
-			if (attempt >= 1 || (status !== undefined && status !== 502 && status !== 504)) throw error
-		}
-	}
+	signal?.throwIfAborted()
+	const { data } = await insightClient.post<ChatReply>('/chat', submission.bodyBytes, {
+		headers: { 'Content-Type': 'application/json', 'Idempotency-Key': submission.idempotencyKey },
+		transformRequest: [(body: unknown) => body],
+		timeout: 215_000,
+		signal,
+	})
+	return { ...data, citations: chatCitations(data.citations) }
 }
 
 export function toCitation(value: unknown, index = 0): AiSourceCitation | null {
@@ -173,19 +159,22 @@ export const fetchChatTurnBySequence = async (
 	}
 }
 
-export async function syncChatChanges(companyId: string, reply: ChatReply, card?: ChatCard) {
+export async function syncChatChanges(companyId: string, reply: ChatReply, card?: ChatCard, signal?: AbortSignal) {
+	signal?.throwIfAborted()
 	if (reply.company) await ensureCompanyAnalysis(companyId, { force: true })
+	signal?.throwIfAborted()
 	const rebuilt = reply.card && reply.changes?.rebuilt !== false
 	if (reply.company || (reply.profile || rebuilt) && reply.presentation_sync !== 'synced') {
 		await refreshPresentation(companyId)
 	}
 	if (!card || (!rebuilt && !reply.company)) return card
-	return fetchCurrentChatCard(card.id)
+	return fetchCurrentChatCard(card.id, signal)
 }
 
-export async function fetchCurrentChatCard(cardId: string): Promise<ChatCard> {
+export async function fetchCurrentChatCard(cardId: string, signal?: AbortSignal): Promise<ChatCard> {
 	const { data } = await impactClient.get<Pick<ImpactCard, 'revision' | 'context_version'>>(
 		`/cards/${encodeURIComponent(cardId)}`,
+		{ signal },
 	)
 	return { id: cardId, revision: data.revision, contextVersion: data.context_version }
 }

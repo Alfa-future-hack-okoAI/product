@@ -1,4 +1,4 @@
-import type { AiDigestResponse, AiTraceInfo, CardChanges } from '@/types/ai'
+import type { AiDigestResponse, AiSourceCitation, AiTraceInfo, CardChanges } from '@/types/ai'
 import { chatCitations } from './chatService'
 import { insightClient } from './apiClient'
 
@@ -6,7 +6,7 @@ export interface TimelineTurnResponse {
 	replyId: string
 	createdAt: string
 	content: string
-	citations: unknown[]
+	citations: AiSourceCitation[]
 	trace: AiTraceInfo
 	changes?: CardChanges
 }
@@ -40,8 +40,10 @@ export interface DefaultConversation {
 interface RawTimelineItem {
 	kind: 'turn' | 'digest'
 	sequence: number
-	turn?: TimelineTurn
-	digest?: AiDigestResponse & { triggers: { sources?: unknown[] }[] }
+	turn?: Omit<TimelineTurn, 'response'> & {
+		response?: Omit<TimelineTurnResponse, 'citations'> & { citations: unknown[] }
+	}
+	digest?: AiDigestResponse
 }
 
 const normalizeTimelineItem = (item: RawTimelineItem): TimelineItem | null => {
@@ -62,17 +64,7 @@ const normalizeTimelineItem = (item: RawTimelineItem): TimelineItem | null => {
 		}
 	}
 	if (item.kind === 'digest' && item.digest) {
-		return {
-			kind: 'digest',
-			sequence: item.sequence,
-			digest: {
-				...item.digest,
-				triggers: (item.digest.triggers ?? []).map(trigger => ({
-					...trigger,
-					sources: chatCitations(trigger.sources ?? []),
-				})),
-			},
-		}
+		return { kind: 'digest', sequence: item.sequence, digest: item.digest }
 	}
 	return null
 }
@@ -107,6 +99,8 @@ export const fetchConversationTimeline = async (
 	}
 }
 
+const turnProgress = { pending: 0, outcome_unknown: 1, completed: 2 } as const
+
 export const mergeTimelineItems = (...pages: TimelineItem[][]): TimelineItem[] => {
 	const bySequence = new Map<number, TimelineItem>()
 	const stableSequence = new Map<string, number>()
@@ -118,6 +112,8 @@ export const mergeTimelineItems = (...pages: TimelineItem[][]): TimelineItem[] =
 		if (existingSequence !== undefined) {
 			const existing = bySequence.get(existingSequence)
 			if (item.kind === 'turn' && existing?.kind === 'turn') {
+				// Pages and history can arrive out of order. Never regress a resolved turn.
+				if (turnProgress[item.turn.status] < turnProgress[existing.turn.status]) continue
 				bySequence.set(existingSequence, {
 					...item,
 					sequence: existingSequence,
@@ -138,24 +134,6 @@ export const mergeTimelineItems = (...pages: TimelineItem[][]): TimelineItem[] =
 			bySequence.set(item.sequence, item)
 			stableSequence.set(stableId, item.sequence)
 			continue
-		}
-		if (item.kind === 'digest' && current.kind === 'digest') {
-			// Published digests are immutable. Keep the first server payload we received.
-			continue
-		}
-		if (item.kind === 'turn' && current.kind === 'turn') {
-			const sameTurn = current.turn.idempotency_key === item.turn.idempotency_key
-			bySequence.set(item.sequence, {
-				...item,
-				turn: {
-					...item.turn,
-					response: item.turn.response ? {
-						...item.turn.response,
-						changes: item.turn.response.changes ?? (sameTurn ? current.turn.response?.changes : undefined),
-					} : (sameTurn ? current.turn.response : undefined),
-				},
-			})
-			stableSequence.set(stableId, item.sequence)
 		}
 	}
 	return [...bySequence.values()].sort((a, b) => a.sequence - b.sequence)

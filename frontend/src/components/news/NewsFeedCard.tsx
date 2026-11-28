@@ -182,7 +182,7 @@ export const NewsFeedCard = ({
 					<span className='inline-flex items-center gap-2'>
 						<span className='text-neutral-300' aria-hidden='true'>•</span>
 						<span className={cn('badge-base font-normal text-xs py-0 px-2', badge.className)}>
-							{badge.label}
+							{item.statusLabel ?? badge.label}
 						</span>
 					</span>
 

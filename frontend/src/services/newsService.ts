@@ -1,5 +1,6 @@
 import { impactClient } from './apiClient'
 import { formatDateTime } from '@/lib/format'
+import { newsStatusLabel } from '@/lib/newsStatusLabel'
 import type { ImpactView } from './impactTypes'
 import type { NewsFeedItem, TimePeriod } from '@/types/news'
 
@@ -25,6 +26,7 @@ export const fetchNewsFeed = async (
 				publishedAt: formatDateTime(article.published_at),
 				publishedAtIso: article.published_at ?? undefined,
 				status,
+				statusLabel: newsStatusLabel(status, display.statusLabel, card?.level),
 				rank: rank ?? undefined,
 				rankRaw: rank_raw,
 				pinned: display.pinned,
