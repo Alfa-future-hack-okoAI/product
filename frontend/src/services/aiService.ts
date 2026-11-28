@@ -1,28 +1,10 @@
 import { fetchNewsSummary } from './analyticsService'
-import type { AiDigestResponse, AiSourceCitation } from '@/types/ai'
+import type { AiSourceCitation } from '@/types/ai'
 import type { HighlightItem } from '@/types/analytics'
 import type { TimePeriod } from '@/types/news'
 
 const forReader = (item: HighlightItem) => item.roleView?.forYou[0]?.text || item.summary
 const nextStep = (item: HighlightItem) => item.roleView?.actions[0]?.text || item.claims.actions[0]?.text
-
-export const fetchAiDigest = async (companyId: string): Promise<AiDigestResponse | null> => {
-	const data = await fetchNewsSummary(companyId, '7d')
-	const top = data.highlights.slice(0, 3)
-	if (!top.length) return null
-	return {
-		messageId: `digest_${data.calculatedAtIso || Date.now()}`,
-		createdAt: data.calculatedAtIso || new Date().toISOString(),
-		greeting: 'Собрал главное за неделю: события, которые касаются вашей компании, и что с ними делать.',
-		triggers: top.map(item => ({
-			id: item.id,
-			text: item.eventSummary,
-			sources: item.citations,
-		})),
-		businessImpact: top.map(forReader).filter(Boolean),
-		recommendedActions: top.map(nextStep).filter(Boolean),
-	}
-}
 
 const PERIOD_TEXT: Record<TimePeriod, string> = { '24h': 'за сутки', '3d': 'за 3 дня', '7d': 'за неделю' }
 

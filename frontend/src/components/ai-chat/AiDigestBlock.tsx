@@ -10,7 +10,7 @@ interface AiDigestBlockProps {
 
 export const AiDigestBlock = ({ digest, animate = false }: AiDigestBlockProps) => {
 	return (
-		<div className='text-[#222224] space-y-4 mb-6'>
+		<div data-timeline-entry className='text-[#222224] space-y-4 mb-6'>
 			<div className='flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1'>
 				<h2 className='text-[19px] font-semibold'>Дайджест и рекомендации</h2>
 				<time dateTime={digest.createdAt} className='text-xs text-neutral-400'>

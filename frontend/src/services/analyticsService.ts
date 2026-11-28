@@ -1,6 +1,7 @@
 import { impactClient } from './apiClient'
 import { readPreparedView } from './preparationService'
 import { formatDateTime } from '@/lib/format'
+import { newsStatusLabel } from '@/lib/newsStatusLabel'
 import type { ImpactClaim, ImpactFeedItem, ImpactView } from './impactTypes'
 import { CLAIM_BLOCK_LABELS, type CardClaims, type ClaimBlock, type HighlightItem, type NewsSummaryResponse } from '@/types/analytics'
 import type { TimePeriod } from '@/types/news'
@@ -47,6 +48,7 @@ function mapHighlight({ card, article, display, highlight, rank }: ImpactFeedIte
 		publishedAt: formatDateTime(highlight?.publishedAt ?? article.published_at),
 		summary: claims.consequences[0]?.text || claims.why_important.map(claim => claim.text).join(' ') || article.summary,
 		status: card.status,
+		statusLabel: newsStatusLabel(card.status, highlight?.statusLabel, card.level),
 		rank: rank ?? undefined,
 		score: card.score,
 		level: card.level,

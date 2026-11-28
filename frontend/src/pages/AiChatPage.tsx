@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { isAxiosError } from 'axios'
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
@@ -34,7 +34,7 @@ const INITIAL_GREETING = 'Задайте вопрос о новостях, кл�
 const PENDING_POLL_MS = 8_000
 
 type SubmitReply = Awaited<ReturnType<typeof sendChatMessage>>
-type AttemptStatus = 'sending' | 'delivery_error' | 'outcome_unknown' | 'completed'
+type AttemptStatus = 'sending' | 'delivery_error' | 'timed_out' | 'rejected' | 'outcome_unknown' | 'completed'
 
 interface PersistedChatAttempt {
 	submission: ChatSubmission
@@ -56,6 +56,16 @@ const scopeKeyFor = (userId: string, companyId: string, role: string) =>
 const pendingKeyFor = (scopeKey: string, conversationId: string) =>
 	`oko:pending-chat:${scopeKey}:${conversationId}`
 
+const readChatScope = () => JSON.stringify([
+	getSavedActiveCompanyId(), localStorage.getItem('user_id'), localStorage.getItem('user_role'),
+	isSavedCompanyAddedByInn(),
+])
+
+const subscribeToChatScope = (notify: () => void) => {
+	window.addEventListener('storage', notify)
+	return () => window.removeEventListener('storage', notify)
+}
+
 const getErrorInfo = (error: unknown) => {
 	if (!isAxiosError(error)) return { status: undefined, code: undefined }
 	const body = error.response?.data as { error?: { code?: unknown } } | undefined
@@ -68,8 +78,9 @@ const getErrorInfo = (error: unknown) => {
 const errorMessageFor = (error: unknown) => {
 	const { status, code } = getErrorInfo(error)
 	if (code === 'outcome_unknown') return 'Insight сохранил исход запроса как неизвестный. Проверьте ленту; повтор будет отправлен с тем же ключом и телом.'
-	if (code?.includes('stale_context')) return 'Контекст новости устарел. Обновите карточку новости и попробуйте снова.'
-	if (code?.includes('idempotency')) return 'Этот ключ запроса уже связан с другим содержимым. Повторите запрос с сохранённым телом.'
+	if (code === 'context_version_conflict' || code === 'ml_context_conflict' || code === 'ml_card_conflict' ||
+		code === 'card_revision_conflict' || code === 'stale_context') return 'Контекст новости устарел. Обновите карточку новости и попробуйте снова.'
+	if (code === 'idempotency_key_reused') return 'Этот ключ запроса уже связан с другим содержимым. Проверьте ленту и отправьте вопрос заново.'
 	if (status === 404) return 'Диалог или компания больше недоступны.'
 	if (status === 409) return 'Insight отклонил запрос из-за конфликта. Проверьте контекст и повторите сохранённый запрос.'
 	if (status === 504) return 'Сервер не подтвердил доставку за отведённое время. Повтор будет использовать тот же запрос.'
@@ -121,7 +132,7 @@ const fetchInitialTimeline = async (
 	pages.push(page.items)
 	const previousCursor = page.previousCursor
 	let afterCursor = page.nextCursor
-	for (let index = 0; page.hasMoreNewer && afterCursor && index < 50; index++) {
+	while (page.hasMoreNewer && afterCursor) {
 		const cursorUsed = afterCursor
 		page = await fetchConversationTimeline(conversationId, companyId, { after: cursorUsed }, signal)
 		if (page.items.length === 0) break
@@ -136,17 +147,18 @@ const fetchInitialTimeline = async (
 // /ai?contextFeedItemId=<id>           — новость передана как контекст и один раз задаётся вопрос
 // /ai?from=analytics&period=7d         — аналитика показана отдельным контекстом, вопросы сохраняются в Insight
 export const AiChatPage = () => {
+	const scope = useSyncExternalStore(subscribeToChatScope, readChatScope)
 	const companyId = getSavedActiveCompanyId()
-	const { search } = useLocation()
-	const userId = localStorage.getItem('user_id') || ''
-	const userRole = localStorage.getItem('user_role') || ''
+	const { search, key } = useLocation()
 	if (!companyId) return <Navigate to='/profile' replace />
-	return <AiChat key={`${userId}:${userRole}:${companyId}:${search}`} companyId={companyId} />
+	return <AiChat key={`${scope}:${search}:${key}`} companyId={companyId} />
 }
 
 const AiChat = ({ companyId }: { companyId: string }) => {
 	const isInnCompany = isSavedCompanyAddedByInn()
 	const [searchParams] = useSearchParams()
+	const { state } = useLocation()
+	const autoQuestionId = typeof state?.autoQuestionId === 'string' ? state.autoQuestionId : undefined
 	const contextFeedItemId = searchParams.get('contextFeedItemId') || undefined
 	const title = searchParams.get('title')
 	const cardId = searchParams.get('cardId')
@@ -166,16 +178,20 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 	const activeControllersRef = useRef(new Set<AbortController>())
 	const scopeActiveRef = useRef(true)
 	const initRequestRef = useRef(0)
+	const initialControllerRef = useRef<AbortController | null>(null)
+	const sendingRef = useRef(false)
 	const conversationIdRef = useRef('')
 	const pendingStorageKeyRef = useRef('')
+	const pendingAttemptRef = useRef<PersistedChatAttempt | null>(null)
 	const timelineItemsRef = useRef<TimelineItem[]>([])
 	const afterCursorRef = useRef<string | null>(null)
 	const previousCursorRef = useRef<string | null>(null)
 	const afterInFlightRef = useRef(false)
+	const afterQueuedRef = useRef(false)
 	const beforeInFlightRef = useRef(false)
 	const pendingHistoryInFlightRef = useRef(new Set<number>())
 	const autoQuestionHandledRef = useRef(false)
-	const scrollRestoreRef = useRef<{ height: number; top: number } | null>(null)
+	const scrollRestoreRef = useRef<{ entry: HTMLElement; top: number } | null>(null)
 	const shouldScrollBottomRef = useRef(true)
 	const isNearBottomRef = useRef(true)
 	const refreshNewerRef = useRef<() => void>(() => undefined)
@@ -226,6 +242,7 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 	}, [commitTimelineItems])
 
 	const persistAttempt = useCallback((attempt: PersistedChatAttempt) => {
+		pendingAttemptRef.current = attempt
 		setPendingAttempt(attempt)
 		if (pendingStorageKeyRef.current) {
 			try { localStorage.setItem(pendingStorageKeyRef.current, JSON.stringify(attempt)) } catch { /* storage may be unavailable */ }
@@ -233,16 +250,34 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 	}, [])
 
 	const clearAttempt = useCallback(() => {
+		pendingAttemptRef.current = null
 		setPendingAttempt(null)
-		if (pendingStorageKeyRef.current) localStorage.removeItem(pendingStorageKeyRef.current)
+		try { if (pendingStorageKeyRef.current) localStorage.removeItem(pendingStorageKeyRef.current) } catch { /* storage may be unavailable */ }
 	}, [])
 
+	const reconcileAttempt = useCallback((items: TimelineItem[]) => {
+		const attempt = pendingAttemptRef.current
+		if (!attempt) return
+		const match = items.find(item => item.kind === 'turn' && item.turn.idempotency_key === attempt.submission.idempotencyKey)
+		if (match?.kind !== 'turn') return
+		if (match.turn.status === 'completed') clearAttempt()
+		else if (match.turn.status === 'outcome_unknown' && attempt.status !== 'outcome_unknown' && attempt.status !== 'completed') {
+			persistAttempt({ ...attempt, status: 'outcome_unknown', errorMessage: 'Исход запроса неизвестен. Повтор будет использовать тот же запрос.' })
+		}
+	}, [clearAttempt, persistAttempt])
+
 	const markPollingAuthError = useCallback((error: unknown) => {
-		if (getErrorInfo(error).status === 401) setIsPollingPaused(true)
+		const { status } = getErrorInfo(error)
+		if (status === 401 || status === 404) {
+			afterQueuedRef.current = false
+			setIsPollingPaused(true)
+		}
+		if (status === 401) setTimelineNotice('Не удалось обновить сессию. Войдите снова, чтобы продолжить.')
 	}, [])
 
 	const executeAttempt = useCallback(async (attempt: PersistedChatAttempt) => {
-		if (!isScopeCurrent()) return
+		if (!isScopeCurrent() || sendingRef.current) return
+		sendingRef.current = true
 		const controller = createController()
 		persistAttempt(attempt)
 		setTimelineNotice('')
@@ -251,30 +286,33 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 			const reply = await sendChatMessage(companyId, attempt.submission, controller.signal)
 			if (!isScopeCurrent() || controller.signal.aborted) return
 			const completed: PersistedChatAttempt = { ...attempt, status: 'completed', response: reply, errorMessage: undefined }
-			persistAttempt(completed)
+			if (pendingAttemptRef.current?.submission.idempotencyKey === attempt.submission.idempotencyKey) persistAttempt(completed)
 			setStreamingReplyIds(previous => new Set(previous).add(reply.replyId))
 			shouldScrollBottomRef.current = true
-			if (card.current) {
-				try {
-					card.current = await syncChatChanges(companyId, reply, card.current)
-				} catch {
+			refreshNewerRef.current()
+			try {
+				const updated = await syncChatChanges(companyId, reply, card.current, controller.signal)
+				if (!controller.signal.aborted && isScopeCurrent()) card.current = updated
+			} catch {
+				if (!controller.signal.aborted && isScopeCurrent()) {
 					setTimelineNotice('Изменение принято. Новая версия аналитики пока не появилась в Business Impact.')
 				}
 			}
-			refreshNewerRef.current()
 		} catch (error) {
 			if (controller.signal.aborted || !isScopeCurrent()) return
 			markPollingAuthError(error)
-			const code = getErrorInfo(error).code
+			const { code, status } = getErrorInfo(error)
 			const failed: PersistedChatAttempt = {
 				...attempt,
-				status: code === 'outcome_unknown' ? 'outcome_unknown' : 'delivery_error',
+				status: code === 'outcome_unknown' ? 'outcome_unknown' : status === 504 ? 'timed_out' :
+					status === 409 || status === 404 ? 'rejected' : 'delivery_error',
 				errorMessage: errorMessageFor(error),
 			}
-			persistAttempt(failed)
-			setTimelineNotice(failed.errorMessage || '')
+			if (pendingAttemptRef.current?.submission.idempotencyKey === attempt.submission.idempotencyKey &&
+				pendingAttemptRef.current.status !== 'outcome_unknown') persistAttempt(failed)
 			refreshNewerRef.current()
 		} finally {
+			sendingRef.current = false
 			releaseController(controller)
 			if (isScopeCurrent()) setIsGenerating(false)
 		}
@@ -285,7 +323,7 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 		options?: { conversationId?: string; historyItems?: TimelineItem[]; allowDuringLoad?: boolean },
 	) => {
 		const targetConversation = options?.conversationId || conversationIdRef.current
-		if (!targetConversation || isGenerating || (isLoadingChat && !options?.allowDuringLoad)) return
+		if (!targetConversation || sendingRef.current || isGenerating || (isLoadingChat && !options?.allowDuringLoad)) return
 		const history = messagesForHistory(options?.historyItems ?? timelineItemsRef.current, analyticsContext)
 		const submission = createChatSubmission(companyId, targetConversation, text, history, card.current, contextFeedItemId)
 		const attempt: PersistedChatAttempt = {
@@ -294,28 +332,31 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 			status: 'sending',
 		}
 		shouldScrollBottomRef.current = true
-		persistAttempt(attempt)
 		void executeAttempt(attempt)
-	}, [analyticsContext, companyId, contextFeedItemId, executeAttempt, isGenerating, isLoadingChat, persistAttempt])
+	}, [analyticsContext, companyId, contextFeedItemId, executeAttempt, isGenerating, isLoadingChat])
 
 	const initializeTimeline = useCallback(async (mergeExisting = true) => {
-		if (isInnCompany) return
+		if (isInnCompany || !isScopeCurrent() ||
+			(initialControllerRef.current && !initialControllerRef.current.signal.aborted)) return
 		const initRequestId = ++initRequestRef.current
 		const controller = createController()
+		initialControllerRef.current = controller
+		const wasEmpty = timelineItemsRef.current.length === 0
 		setIsLoadingChat(timelineItemsRef.current.length === 0)
 		setInitialError('')
 		try {
 			let currentConversationId = conversationIdRef.current
 			if (!currentConversationId) {
 				const conversation = await putDefaultConversation(companyId, controller.signal)
+				if (controller.signal.aborted || !isScopeCurrent()) return
 				currentConversationId = conversation.conversation_id
 				conversationIdRef.current = currentConversationId
 				setConversationId(currentConversationId)
-				localStorage.setItem(`oko:conversation:${userId}:${userRole}:${companyId}`, currentConversationId)
+				try { localStorage.setItem(`oko:conversation:${userId}:${userRole}:${companyId}`, currentConversationId) } catch { /* storage may be unavailable */ }
 			}
 			pendingStorageKeyRef.current = pendingKeyFor(scopeKey, currentConversationId)
 			const savedAttempt = readPersistedAttempt(pendingStorageKeyRef.current, currentConversationId)
-			if (savedAttempt) persistAttempt(savedAttempt)
+			if (savedAttempt && !pendingAttemptRef.current) persistAttempt(savedAttempt)
 			const initial = await fetchInitialTimeline(currentConversationId, companyId, controller.signal)
 			if (initRequestId !== initRequestRef.current || !isScopeCurrent() || controller.signal.aborted) return
 			afterCursorRef.current = initial.afterCursor
@@ -328,24 +369,18 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 			setIsPollingPaused(false)
 			setTimelineNotice('')
 			setInitialError('')
-			shouldScrollBottomRef.current = true
-			if (savedAttempt) {
-				const matchingTurn = merged.find(item => item.kind === 'turn' && item.turn.idempotency_key === savedAttempt.submission.idempotencyKey)
-				if (matchingTurn?.kind === 'turn' && matchingTurn.turn.status === 'completed') clearAttempt()
-				else if (matchingTurn?.kind === 'turn' && matchingTurn.turn.status === 'outcome_unknown') {
-					persistAttempt({ ...savedAttempt, status: 'outcome_unknown', errorMessage: savedAttempt.errorMessage || 'Исход запроса неизвестен. Повтор будет использовать тот же запрос.' })
-				}
-			}
-			if (contextFeedItemId && !autoQuestionHandledRef.current) {
+			if (wasEmpty) shouldScrollBottomRef.current = true
+			reconcileAttempt(merged)
+			if (contextFeedItemId && autoQuestionId && !autoQuestionHandledRef.current &&
+				!pendingAttemptRef.current && !merged.some(item => item.kind === 'turn' && item.turn.status === 'pending')) {
 				autoQuestionHandledRef.current = true
-				const navigationKey = `oko:auto-news:${scopeKey}:${searchParams.get('navigationId') || analyticsRequestId || contextFeedItemId}`
+				const navigationKey = `oko:auto-news:${scopeKey}:${autoQuestionId}`
 				let alreadyStarted = false
 				try {
 					alreadyStarted = sessionStorage.getItem(navigationKey) === 'started'
 					sessionStorage.setItem(navigationKey, 'started')
 				} catch { /* session storage may be unavailable */ }
-				const alreadyAsked = merged.some(item => item.kind === 'turn' && item.turn.message === newsQuestion)
-				if (!alreadyStarted && !alreadyAsked && !savedAttempt) {
+				if (!alreadyStarted) {
 					submitQuestion(newsQuestion, { conversationId: currentConversationId, historyItems: merged, allowDuringLoad: true })
 				}
 			}
@@ -360,10 +395,11 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 						: 'Не удалось загрузить ленту. Проверьте соединение и повторите попытку.')
 			}
 		} finally {
+			if (initialControllerRef.current === controller) initialControllerRef.current = null
 			releaseController(controller)
 			if (initRequestId === initRequestRef.current && isScopeCurrent()) setIsLoadingChat(false)
 		}
-	}, [analyticsRequestId, companyId, contextFeedItemId, createController, isInnCompany, isScopeCurrent, markPollingAuthError, persistAttempt, clearAttempt, commitTimelineItems, releaseController, scopeKey, searchParams, submitQuestion, userId, userRole, newsQuestion])
+	}, [autoQuestionId, companyId, contextFeedItemId, createController, isInnCompany, isScopeCurrent, markPollingAuthError, persistAttempt, reconcileAttempt, commitTimelineItems, releaseController, scopeKey, submitQuestion, userId, userRole, newsQuestion])
 
 	useEffect(() => {
 		initializeTimelineRef.current = () => { void initializeTimeline(true) }
@@ -381,17 +417,6 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 			activeControllers.clear()
 		}
 	}, [scopeKey, isInnCompany])
-
-	useEffect(() => {
-		const handleScopeStorageChange = (event: StorageEvent) => {
-			if (!['active_company_id', 'user_id', 'user_role'].includes(event.key || '') || isScopeCurrent()) return
-			scopeActiveRef.current = false
-			setIsPollingPaused(true)
-			activeControllersRef.current.forEach(controller => controller.abort())
-		}
-		window.addEventListener('storage', handleScopeStorageChange)
-		return () => window.removeEventListener('storage', handleScopeStorageChange)
-	}, [isScopeCurrent])
 
 	useEffect(() => {
 		if (!fromAnalytics || isInnCompany) return
@@ -412,20 +437,25 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 	const refreshNewer = useCallback(async () => {
 		const currentConversation = conversationIdRef.current
 		let cursor: string | null = afterCursorRef.current
-		if (!currentConversation || !cursor || afterInFlightRef.current || isPollingPaused || !isScopeCurrent()) return
+		if (!currentConversation || !cursor || initialControllerRef.current || isPollingPaused || !isScopeCurrent()) return
+		if (afterInFlightRef.current) {
+			afterQueuedRef.current = true
+			return
+		}
 		afterInFlightRef.current = true
 		const controller = createController()
 		try {
-			for (let index = 0; index < 50; index++) {
+			for (;;) {
 				const cursorUsed: string = cursor
 				const page = await fetchConversationTimeline(currentConversation, companyId, { after: cursorUsed }, controller.signal)
 				if (!isScopeCurrent() || controller.signal.aborted) return
 				if (page.items.length > 0) {
 					if (isNearBottomRef.current) shouldScrollBottomRef.current = true
-					for (const item of page.items) {
-						if (item.kind === 'digest') setAnimatedDigestIds(previous => new Set(previous).add(item.digest.messageId))
-					}
-					mergeIntoTimeline(page.items)
+					const previousDigests = new Set(timelineItemsRef.current.flatMap(item => item.kind === 'digest' ? [item.digest.messageId] : []))
+					const merged = mergeIntoTimeline(page.items)
+					const newDigests = merged.flatMap(item => item.kind === 'digest' && !previousDigests.has(item.digest.messageId) ? [item.digest.messageId] : [])
+					if (newDigests.length) setAnimatedDigestIds(previous => new Set([...previous, ...newDigests]))
+					reconcileAttempt(merged)
 					cursor = page.nextCursor ?? cursorUsed
 					afterCursorRef.current = cursor
 				}
@@ -446,8 +476,12 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 		} finally {
 			releaseController(controller)
 			afterInFlightRef.current = false
+			if (afterQueuedRef.current) {
+				afterQueuedRef.current = false
+				if (isScopeCurrent() && !controller.signal.aborted) queueMicrotask(() => refreshNewerRef.current())
+			}
 		}
-	}, [companyId, createController, initializeTimeline, isPollingPaused, isScopeCurrent, markPollingAuthError, mergeIntoTimeline, releaseController])
+	}, [companyId, createController, initializeTimeline, isPollingPaused, isScopeCurrent, markPollingAuthError, mergeIntoTimeline, reconcileAttempt, releaseController])
 	useEffect(() => {
 		refreshNewerRef.current = () => { void refreshNewer() }
 	}, [refreshNewer])
@@ -480,16 +514,11 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 						status: updated.status,
 						response: updated.response ? {
 							...updated.response,
-							citations: chatCitations(updated.response.citations),
 						} : item.turn.response,
 					},
 				}
 				if (isNearBottomRef.current) shouldScrollBottomRef.current = true
-				mergeIntoTimeline([refreshedItem])
-				if (refreshedItem.turn.status === 'outcome_unknown' && pendingAttempt?.submission.idempotencyKey === refreshedItem.turn.idempotency_key) {
-					persistAttempt({ ...pendingAttempt, status: 'outcome_unknown', errorMessage: pendingAttempt.errorMessage || 'Исход запроса неизвестен. Повтор будет отправлен с тем же ключом и телом.' })
-				}
-				if (refreshedItem.turn.status === 'completed' && pendingAttempt?.submission.idempotencyKey === refreshedItem.turn.idempotency_key) clearAttempt()
+				reconcileAttempt(mergeIntoTimeline([refreshedItem]))
 			} catch (error) {
 				if (!controller.signal.aborted && isScopeCurrent()) markPollingAuthError(error)
 			} finally {
@@ -497,7 +526,7 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 				pendingHistoryInFlightRef.current.delete(item.sequence)
 			}
 		}
-	}, [clearAttempt, companyId, createController, isPollingPaused, isScopeCurrent, markPollingAuthError, mergeIntoTimeline, pendingAttempt, persistAttempt, releaseController])
+	}, [companyId, createController, isPollingPaused, isScopeCurrent, markPollingAuthError, mergeIntoTimeline, reconcileAttempt, releaseController])
 	useEffect(() => {
 		refreshPendingTurnsRef.current = () => { void refreshPendingTurns() }
 	}, [refreshPendingTurns])
@@ -514,15 +543,25 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 		const currentConversation = conversationIdRef.current
 		const cursor = previousCursorRef.current
 		const container = scrollContainerRef.current
-		if (!currentConversation || !cursor || beforeInFlightRef.current || !container || isLoadingOlder) return
+		if (!currentConversation || !cursor || beforeInFlightRef.current || initialControllerRef.current || !container || isLoadingOlder) return
+		const initRequestId = initRequestRef.current
+		container.scrollTo({ top: container.scrollTop, behavior: 'instant' })
+		const viewportTop = container.getBoundingClientRect().top
+		const entry = Array.from(container.querySelectorAll<HTMLElement>('[data-timeline-entry]'))
+			.find(element => element.getBoundingClientRect().bottom > viewportTop)
+		const restore = entry ? { entry, top: entry.getBoundingClientRect().top } : null
 		beforeInFlightRef.current = true
 		setIsLoadingOlder(true)
-		scrollRestoreRef.current = { height: container.scrollHeight, top: container.scrollTop }
 		const controller = createController()
 		try {
 			const page = await fetchConversationTimeline(currentConversation, companyId, { before: cursor }, controller.signal)
-			if (!isScopeCurrent() || controller.signal.aborted) return
-			mergeIntoTimeline(page.items)
+			if (!isScopeCurrent() || controller.signal.aborted || initRequestId !== initRequestRef.current) {
+				scrollRestoreRef.current = null
+				return
+			}
+			scrollRestoreRef.current = restore
+			shouldScrollBottomRef.current = false
+			reconcileAttempt(mergeIntoTimeline(page.items))
 			previousCursorRef.current = page.previousCursor
 			setPreviousCursor(page.previousCursor)
 		} catch (error) {
@@ -546,8 +585,15 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 		if (!container) return
 		if (scrollRestoreRef.current) {
 			const restore = scrollRestoreRef.current
-			container.scrollTop = restore.top + (container.scrollHeight - restore.height)
+			const restorePosition = () => {
+				if (scrollContainerRef.current !== container || !container.contains(restore.entry)) return
+				const delta = restore.entry.getBoundingClientRect().top - restore.top
+				container.scrollTo({ top: container.scrollTop + delta, behavior: 'instant' })
+			}
 			scrollRestoreRef.current = null
+			restorePosition()
+			// The browser may apply its own scroll anchoring after React's layout effect.
+			requestAnimationFrame(restorePosition)
 			return
 		}
 		if (shouldScrollBottomRef.current && !isLoadingChat) {
@@ -616,7 +662,7 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 	}
 
 	const retryAttempt = () => {
-		if (!pendingAttempt || isGenerating || pendingAttempt.status === 'sending' || pendingAttempt.status === 'completed') return
+		if (!pendingAttempt || isGenerating || !['delivery_error', 'timed_out', 'outcome_unknown'].includes(pendingAttempt.status)) return
 		void executeAttempt({ ...pendingAttempt, status: 'sending', errorMessage: undefined })
 	}
 
@@ -686,25 +732,28 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 									</div>
 								)}
 								{fromAnalytics && (
-									<section aria-label='Сводка аналитики' className='rounded-2xl border border-neutral-100 bg-[#F8F8F8] p-4 text-[#222224]'>
-										<div className='mb-2 text-xs font-medium uppercase tracking-wide text-neutral-400'>Контекст аналитики · {period}</div>
-										{analyticsContext ? (
-											<>
-												<p className='whitespace-pre-line text-[15px] leading-relaxed'>{analyticsContext.content}</p>
-											{analyticsContext.citations.length > 0 && (
-												<div className='mt-3 flex items-center gap-1 text-xs text-neutral-500'>Источники: <SourceBadgeGroup sources={analyticsContext.citations} /></div>
-											)}
-												{analyticsContext.suggestions.length > 0 && (
-													<div className='mt-3 flex flex-wrap gap-2'>
-														{analyticsContext.suggestions.map(suggestion => <button key={suggestion} type='button' onClick={() => handleSuggestion(suggestion)} className='citation-pill cursor-pointer'>{suggestion}</button>)}
-													</div>
-													)}
-											</>
-										) : analyticsError ? <p role='status' className='text-sm text-amber-700'>{analyticsError}</p> : <p role='status' className='text-sm text-neutral-400'>Готовим сводку…</p>}
-									</section>
+									<>
+										<ChatMessageItem message={{ id: 'analytics_question', role: 'user', content: 'Расскажи об аналитике за период' }} />
+										<section aria-label='Сводка аналитики' className='rounded-2xl border border-neutral-100 bg-[#F8F8F8] p-4 text-[#222224]'>
+											<div className='mb-2 text-xs font-medium uppercase tracking-wide text-neutral-400'>Контекст аналитики · {period}</div>
+											{analyticsContext ? (
+												<>
+													<p className='whitespace-pre-line text-[15px] leading-relaxed'>{analyticsContext.content}</p>
+												{analyticsContext.citations.length > 0 && (
+													<div className='mt-3 flex items-center gap-1 text-xs text-neutral-500'>Источники: <SourceBadgeGroup sources={analyticsContext.citations} /></div>
+												)}
+													{analyticsContext.suggestions.length > 0 && (
+														<div className='mt-3 flex flex-wrap gap-2'>
+															{analyticsContext.suggestions.map(suggestion => <button key={suggestion} type='button' onClick={() => handleSuggestion(suggestion)} className='citation-pill cursor-pointer'>{suggestion}</button>)}
+														</div>
+														)}
+												</>
+											) : analyticsError ? <p role='status' className='text-sm text-amber-700'>{analyticsError}</p> : <p role='status' className='text-sm text-neutral-400'>Готовим сводку…</p>}
+										</section>
+									</>
 								)}
-								{visibleItems.length === 0 && !analyticsContext && !fromAnalytics && !contextFeedItemId && (
-									<div className='flex min-h-[35vh] flex-col items-center justify-center px-4 text-center'>
+								{!fromAnalytics && !contextFeedItemId && (
+									<div className={`flex flex-col items-center justify-center px-4 text-center${visibleItems.length === 0 ? ' min-h-[35vh]' : ''}`}>
 										<p className='mb-1.5 text-base font-medium text-[#222224]'>Чем могу помочь?</p>
 										<p className='max-w-md text-sm text-neutral-400'>{INITIAL_GREETING}</p>
 									</div>
@@ -717,7 +766,7 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 									const attempt = pendingAttempt?.submission.idempotencyKey === turn.idempotency_key ? pendingAttempt : null
 									const response = turn.response
 									return (
-										<div key={`turn_${turn.idempotency_key}`} className='flex flex-col gap-3'>
+										<div key={`turn_${turn.idempotency_key}`} data-timeline-entry className='flex flex-col gap-3'>
 											<ChatMessageItem message={{ id: `question_${turn.idempotency_key}`, role: 'user', content: turn.message }} />
 											{response ? (
 												<ChatMessageItem
@@ -725,7 +774,7 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 														id: response.replyId,
 														role: 'assistant',
 														content: response.content,
-														citations: chatCitations(response.citations),
+												citations: response.citations,
 														trace: response.trace,
 														changes: response.changes,
 														isStreaming: streamingReplyIds.has(response.replyId),
@@ -738,10 +787,10 @@ const AiChat = ({ companyId }: { companyId: string }) => {
 													<p>{attempt?.errorMessage || 'Исход запроса неизвестен. Ответ не сформирован.'}</p>
 													{attempt && <button type='button' disabled={isGenerating} onClick={retryAttempt} className='font-medium underline underline-offset-2 disabled:opacity-50'>Повторить тот же запрос</button>}
 												</div>
-											) : attempt && ['delivery_error', 'outcome_unknown'].includes(attempt.status) && (turn.status !== 'pending' || item.sequence === Number.MAX_SAFE_INTEGER) ? (
+									) : attempt && ['delivery_error', 'timed_out', 'rejected'].includes(attempt.status) && (turn.status !== 'pending' || item.sequence === Number.MAX_SAFE_INTEGER) ? (
 												<div role='alert' className='self-start max-w-[92%] space-y-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900'>
 													<p>{attempt.errorMessage || (attempt.status === 'outcome_unknown' ? 'Исход запроса неизвестен.' : 'Доставка запроса не подтверждена.')}</p>
-													<button type='button' disabled={isGenerating} onClick={retryAttempt} className='font-medium underline underline-offset-2 disabled:opacity-50'>Повторить тот же запрос</button>
+											{attempt.status !== 'rejected' && <button type='button' disabled={isGenerating} onClick={retryAttempt} className='font-medium underline underline-offset-2 disabled:opacity-50'>Повторить тот же запрос</button>}
 												</div>
 											) : (
 												<div role='status' className='self-start flex items-center gap-2 py-1 text-sm text-neutral-500'>

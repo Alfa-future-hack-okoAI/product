@@ -59,6 +59,7 @@ export interface ImpactFeedItem {
 		notice?: string | null
 	}
 	highlight: {
+		statusLabel?: string | null
 		publishedAt?: string
 		generatedBy?: 'llm' | 'rules'
 		notice?: string | null

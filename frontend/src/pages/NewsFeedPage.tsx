@@ -144,7 +144,7 @@ export const NewsFeedPage = () => {
 			params.set('revision', String(item.cardRevision))
 			if (item.contextVersion) params.set('contextVersion', item.contextVersion)
 		}
-		navigate(`/ai?${params}`)
+		navigate(`/ai?${params}`, { state: { autoQuestionId: crypto.randomUUID() } })
 	}
 
 	const handleFeedAction = async (item: NewsFeedItem, action: FeedAction, position: number) => {

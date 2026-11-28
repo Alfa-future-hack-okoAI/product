@@ -50,6 +50,7 @@ export interface HighlightItem {
 	publishedAt: string // время выхода из article.published_at
 	summary: string // краткое саммари из article.summary для свернутого вида
 	status: ImpactStatus // high_risk | opportunity | unaccounted из card.status
+	statusLabel?: string
 	rank?: number
 	score?: number
 	level?: string
