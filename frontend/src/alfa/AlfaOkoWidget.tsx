@@ -1,87 +1,91 @@
-import { useEffect, useState } from 'react'
+import { useState, type AnimationEvent } from 'react'
 import { storyChatParams, type AlfaStory } from './stories'
 
-const SLIDE_MS = 5000
+const SLIDE_MS = 4000
+const PANEL_ID = 'alfa-oko-story-panel'
 
 interface AlfaOkoWidgetProps {
 	stories: AlfaStory[]
 	entryUrl?: string // /alfa/connect: выбрать компанию и открыть Око
-	fallback: string // что показать, пока сторис нет: статус загрузки или фрагмент дайджеста
-	signedOut?: boolean // кнопка ведёт на вход
+	fallback: string // статус загрузки или сводка, когда историй нет
 }
 
-// Виджет «Альфа Око» на главной Альфа-Бизнеса: сторис по главным карточкам недели.
-// Полоски сверху — сколько карточек и какая сейчас; нажатие на полоску или на текст — к следующей;
-// «Узнать подробнее» открывает в Око разговор об этой карточке.
-export const AlfaOkoWidget = ({ stories, entryUrl, fallback, signedOut = false }: AlfaOkoWidgetProps) => {
+// Виджет «Альфа Око» на главной Альфа-Бизнеса: истории по главным карточкам недели.
+export const AlfaOkoWidget = ({ stories, entryUrl, fallback }: AlfaOkoWidgetProps) => {
 	const [index, setIndex] = useState(0)
-	const [paused, setPaused] = useState(false)
 	const count = stories.length
-	const current = count ? stories[index % count] : null
-	const reduceMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+	const activeIndex = count ? index % count : 0
+	const current = count ? stories[activeIndex] : null
+	const href = entryUrl
+		? current
+			? `${entryUrl}?${storyChatParams(current)}`
+			: entryUrl
+		: undefined
 
-	useEffect(() => {
-		if (count < 2 || paused || reduceMotion) return
-		const timer = window.setTimeout(() => setIndex(i => (i + 1) % count), SLIDE_MS)
-		return () => window.clearTimeout(timer)
-	}, [index, count, paused, reduceMotion])
+	const handleProgressEnd = (event: AnimationEvent<HTMLSpanElement>) => {
+		if (event.animationName === 'alfa-oko-progress' && count > 1) {
+			setIndex(active => (active + 1) % count)
+		}
+	}
 
-	const href = current && entryUrl ? `${entryUrl}?${storyChatParams(current)}` : entryUrl
+	const content = current ? (
+		<div className='alfa-oko__copy' key={current.id}>
+			<p className='alfa-oko__brand'>Альфа Око <span aria-hidden='true'>•</span> {current.label}</p>
+			<h2 className='alfa-oko__hook'>{current.hook}</h2>
+			{current.what && <p className='alfa-oko__what'>{current.what}</p>}
+		</div>
+	) : (
+		<div className='alfa-oko__copy'>
+			<p className='alfa-oko__brand'>Альфа Око</p>
+			<p className='alfa-oko__fallback'>{fallback}</p>
+		</div>
+	)
 
 	return (
 		<section
 			className='alfa-widget alfa-oko'
 			aria-roledescription='карусель'
 			aria-label='Альфа Око: главное для компании'
-			onMouseEnter={() => setPaused(true)}
-			onMouseLeave={() => setPaused(false)}
-			onFocus={() => setPaused(true)}
-			onBlur={() => setPaused(false)}
 		>
 			<div className='alfa-oko__inner'>
-				{count > 1 && (
-					<div className='alfa-oko__bars'>
-						{stories.map((story, i) => (
+				{count > 0 && (
+					<div className='alfa-oko__tabs' role='group' aria-label='Истории Альфа Око'>
+						{stories.map((story, storyIndex) => (
 							<button
 								key={story.id}
 								type='button'
-								aria-label={`Карточка ${i + 1} из ${count}`}
-								aria-current={i === index % count}
-								className={i < index % count ? 'is-done' : i === index % count ? 'is-on' : ''}
-								onClick={() => setIndex(i)}
+								aria-label={`История ${storyIndex + 1} из ${count}: ${story.label}`}
+								aria-controls={PANEL_ID}
+								aria-current={storyIndex === activeIndex ? 'step' : undefined}
+								className='alfa-oko__tab'
+								onClick={() => setIndex(storyIndex)}
 							>
-								<i key={i === index % count ? `on-${index}` : 'off'}
-									style={{ animationDuration: `${SLIDE_MS}ms`, animationPlayState: paused || reduceMotion ? 'paused' : 'running' }} />
+								<span className='alfa-oko__track' aria-hidden='true'>
+									<span
+										key={storyIndex === activeIndex ? `active-${activeIndex}` : storyIndex}
+										className={`alfa-oko__indicator${storyIndex < activeIndex ? ' is-done' : storyIndex === activeIndex ? ' is-filling' : ''}`}
+										style={{ animationDuration: `${SLIDE_MS}ms` }}
+										onAnimationEnd={handleProgressEnd}
+									/>
+								</span>
 							</button>
 						))}
 					</div>
 				)}
 
-				{current ? (
-					<div
-						key={current.id}
-						className='alfa-oko__slide'
-						aria-live='polite'
-						onClick={() => count > 1 && setIndex(i => (i + 1) % count)}
-					>
-						<div className='alfa-oko__brand'>
-							Альфа Око <span aria-hidden='true'>•</span>{' '}
-							<span className={`alfa-oko__label alfa-oko__label--${current.tone}`}>{current.label}</span>
-						</div>
-						<p className='alfa-oko__hook'>{current.hook}</p>
-						{current.what && <p className='alfa-oko__what'>{current.what}</p>}
-					</div>
-				) : (
-					<div className='alfa-oko__slide' aria-live='polite'>
-						<div className='alfa-oko__brand'>Альфа Око</div>
-						<p className='alfa-oko__hook'>Помощь в принятии бизнес-решений</p>
-						<p className='alfa-oko__what'>{fallback}</p>
-					</div>
-				)}
-
-				<a className='alfa-oko__button' href={href} aria-disabled={!href}>
-					{current ? 'Узнать подробнее' : signedOut ? 'Войти в Альфа Око' : 'Перейти в Альфа Око'} <span aria-hidden='true'>→</span>
-				</a>
+				<div id={PANEL_ID} className='alfa-oko__panel' aria-live='polite'>
+					{href ? (
+						<a className='alfa-oko__link' href={href}>
+							{content}
+							<span className='alfa-oko__cta'>
+								{current ? 'Узнать подробнее' : 'Перейти в Альфа Око'}
+								<span aria-hidden='true'>→</span>
+							</span>
+						</a>
+					) : (
+						<div className='alfa-oko__link'>{content}</div>
+					)}
+				</div>
 			</div>
 		</section>
 	)

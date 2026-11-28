@@ -1,19 +1,20 @@
 import { useEffect, useState } from 'react'
+import { isAxiosError } from 'axios'
 import { ALFA_COMPANY_ID, ALFA_DASHBOARD_LOGIN_PATH, ALFA_DEFAULT_USER, ALFA_DEMO_USERS, ALFA_ENTRY_PATH } from '@/constants/alfaIntegration'
 import { loadAlfaContext, requestLocalAlfaSession, selectAlfaCompany } from '@/services/alfaService'
-import { saveAuthSession } from '@/services/profileService'
+import { fetchCurrentUser, logoutUser, saveAuthSession } from '@/services/profileService'
 import { fetchLatestSavedDigest } from '@/services/timelineService'
 import { fetchNewsSummary } from '@/services/analyticsService'
 import type { AiDigestResponse } from '@/types/ai'
+import type { UserProfile } from '@/types/profile'
 import { AlfaOkoWidget } from './AlfaOkoWidget'
-import { selectStories, type AlfaStory } from './stories'
+import { selectDigestStories, selectStories, type AlfaStory } from './stories'
 
 const digestExcerpt = (digest: AiDigestResponse) => {
 	const text = [
 		...digest.triggers.map(trigger => trigger.text),
 		...digest.businessImpact,
 		...digest.recommendedActions,
-		digest.greeting,
 	].find(value => value.trim())?.replace(/\s+/g, ' ').trim()
 	if (!text || text.length <= 135) return text
 	const cut = text.lastIndexOf(' ', 134)
@@ -21,11 +22,17 @@ const digestExcerpt = (digest: AiDigestResponse) => {
 }
 
 type AlfaContext = Awaited<ReturnType<typeof loadAlfaContext>>
+type DashboardAuthState =
+	| { status: 'checking' }
+	| { status: 'error'; message: string }
+	| { status: 'verified'; message: string }
+
+const isUnauthorized = (error: unknown) => isAxiosError(error) && error.response?.status === 401
 
 export const AlfaDashboard = () => {
+	const [auth, setAuth] = useState<DashboardAuthState>({ status: 'checking' })
 	const [context, setContext] = useState<AlfaContext | null>(null)
-	const [preview, setPreview] = useState<{ companyId: string; text: string; hasDigest?: boolean; stories: AlfaStory[] }>()
-	const [sessionStatus, setSessionStatus] = useState('Загружаем дайджест…')
+	const [preview, setPreview] = useState<{ companyId: string; text: string; stories: AlfaStory[] }>()
 	const [switchingUser, setSwitchingUser] = useState(false)
 	const [switchError, setSwitchError] = useState('')
 	const company = context?.company
@@ -35,25 +42,37 @@ export const AlfaDashboard = () => {
 		const { signal } = controller
 
 		const load = async () => {
-			if (!localStorage.getItem('access_token') && import.meta.env.DEV) {
-				const session = await requestLocalAlfaSession()
-				if (signal.aborted) return
-				if (session && !localStorage.getItem('access_token')) saveAuthSession(session)
-			}
-			if (!localStorage.getItem('access_token')) {
-				setSessionStatus('Войдите, чтобы увидеть дайджест.')
+			if (!localStorage.getItem('access_token') && !localStorage.getItem('refresh_token')) {
+				window.location.replace(ALFA_DASHBOARD_LOGIN_PATH)
 				return
 			}
 
-			const next = await loadAlfaContext(signal)
-			if (signal.aborted) return
-			setContext(next)
-			setSessionStatus(next.demoUser ? 'У пользователя пока нет компаний.' : 'Выберите демоучётную запись.')
+			let user: UserProfile | null = null
+			try {
+				user = await fetchCurrentUser(signal)
+				if (signal.aborted) return
+				setAuth({ status: 'verified', message: 'Загружаем дайджест…' })
+
+				const next = await loadAlfaContext(signal, user)
+				if (signal.aborted) return
+				setContext(next)
+				setAuth({ status: 'verified', message: next.demoUser ? 'У пользователя пока нет компаний.' : 'Выберите демоучётную запись.' })
+			} catch (error) {
+				if (signal.aborted) return
+				if (isUnauthorized(error)) {
+					logoutUser()
+					window.location.replace(ALFA_DASHBOARD_LOGIN_PATH)
+					return
+				}
+				if (user) {
+					setAuth({ status: 'verified', message: 'Не удалось загрузить данные компании. Обновите страницу, чтобы повторить.' })
+				} else {
+					setAuth({ status: 'error', message: 'Не удалось проверить вход. Попробуйте ещё раз.' })
+				}
+			}
 		}
 
-		void load().catch(() => {
-			if (!signal.aborted) setSessionStatus('Не удалось загрузить профиль.')
-		})
+		void load()
 		return () => controller.abort()
 	}, [])
 
@@ -61,20 +80,29 @@ export const AlfaDashboard = () => {
 		if (!company?.isSynthetic || switchingUser) return
 		const controller = new AbortController()
 		const { signal } = controller
-		// Сторис — по карточкам сводки за неделю; пока сводки нет — фрагмент сохранённого дайджеста
-		const stories = fetchNewsSummary(company.id, '7d', undefined, { waitForPreparation: false, signal })
-			.then(summary => selectStories(summary.highlights))
-			.catch(() => [] as AlfaStory[])
-		const excerpt = fetchLatestSavedDigest(company.id, signal)
-			.then(digest => (digest && digestExcerpt(digest)) || '')
-			.catch(() => '')
-		void Promise.all([stories, excerpt]).then(([items, text]) => {
-			if (signal.aborted) return
+		const companyId = company.id
+
+		void Promise.allSettled([
+			fetchNewsSummary(companyId, '7d', undefined, { waitForPreparation: false, signal }),
+			fetchLatestSavedDigest(companyId, signal),
+		]).then(([summaryResult, digestResult]) => {
+			if (signal.aborted || switchingUser) return
+			const summary = summaryResult.status === 'fulfilled' ? summaryResult.value : null
+			const digest = digestResult.status === 'fulfilled' ? digestResult.value : null
+			const digestStories = selectDigestStories(digest?.entry)
+			const items = digestStories.length ? digestStories : summary ? selectStories(summary.highlights) : []
+			const excerpt = digest ? digestExcerpt(digest) : ''
+			const hasLoadError = summaryResult.status === 'rejected' || digestResult.status === 'rejected'
+			let text = ''
+			if (!items.length) {
+				text = hasLoadError
+					? 'Не удалось загрузить данные Альфа Око. Обновите страницу, чтобы повторить.'
+					: excerpt || 'Аналитика для вас от Oko Ai'
+			}
 			setPreview({
-				companyId: company.id,
+				companyId,
 				stories: items,
-				text: text || 'Свежих карточек для компании пока нет. Око подготовит их после утреннего анализа.',
-				hasDigest: Boolean(text),
+				text,
 			})
 		})
 		return () => controller.abort()
@@ -110,18 +138,31 @@ export const AlfaDashboard = () => {
 		}
 	}
 
+	if (auth.status !== 'verified') {
+		return (
+			<div role='status' aria-live='polite' style={{ padding: '2rem', textAlign: 'center', color: '#747882' }}>
+				<p>{auth.status === 'checking' ? 'Проверяем вход…' : auth.message}</p>
+				{auth.status === 'error' && <button type='button' onClick={() => window.location.reload()}>Повторить</button>}
+			</div>
+		)
+	}
 	const originalHeader = !context || (context.demoUser?.id === ALFA_DEFAULT_USER && company?.id === ALFA_COMPANY_ID)
 	const selectedPreview = company && preview?.companyId === company.id ? preview : undefined
-	const previewText = switchingUser ? 'Переключаем пользователя…' : switchError || (!company ? sessionStatus :
+	const previewText = switchingUser ? 'Переключаем пользователя…' : switchError || (!company ? auth.message :
 		!company.isSynthetic ? 'Для компании, добавленной по ИНН, аналитика пока недоступна.' : selectedPreview?.text ?? 'Загружаем главное за неделю…')
 	const stories = !switchingUser && !switchError ? selectedPreview?.stories ?? [] : []
-	// Без входа кнопка ведёт на вход с возвратом на главную: иначе после входа человек попал бы сразу в чат, мимо сторис
-	const signedOut = !localStorage.getItem('access_token')
-	const entryUrl = switchingUser ? undefined : signedOut ? ALFA_DASHBOARD_LOGIN_PATH : ALFA_ENTRY_PATH
+	const entryUrl = switchingUser ? undefined : ALFA_ENTRY_PATH
 
 	return (
 		<>
-			<AlfaOkoWidget key={company?.id ?? 'none'} stories={stories} entryUrl={entryUrl} fallback={previewText} signedOut={signedOut} />
+			<img
+				className='alfa-entry__image'
+				src='/alfa/dashboard.png'
+				width='5504'
+				height='3072'
+				alt='Демонстрационный экран Альфа-Бизнеса для компании «Гидагени»'
+			/>
+			<AlfaOkoWidget key={company?.id ?? 'none'} stories={stories} entryUrl={entryUrl} fallback={previewText} />
 			<a className='alfa-entry__link alfa-entry__link--sidebar' href={entryUrl} aria-label='Альфа Око' />
 			<div className='alfa-control alfa-control--company'>
 				{!originalHeader && (

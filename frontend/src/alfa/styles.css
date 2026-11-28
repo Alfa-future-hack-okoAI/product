@@ -204,63 +204,176 @@ body {
   }
 }
 
-/* Виджет «Альфа Око»: сторис по главным карточкам недели (макет дизайнеров). Размеры — доли ширины виджета. */
+/* Виджет «Альфа Око»: компоновка и пропорции из standalone-макета. */
 .alfa-widget.alfa-oko {
   container-type: inline-size;
   padding: 0;
   overflow: hidden;
+  color: #fff;
 }
 
 .alfa-oko__inner {
   position: relative;
   height: 100%;
-  padding: 8.6cqw 6.2cqw 0;
 }
 
-.alfa-oko__bars {
+.alfa-oko__tabs {
   position: absolute;
+  z-index: 2;
   top: 2cqw;
-  left: 6.2cqw;
-  right: 6.2cqw;
+  right: 8.1cqw;
+  left: 8.1cqw;
   display: flex;
-  gap: 1.2cqw;
+  gap: 4.2cqw;
 }
 
-.alfa-oko__bars button {
+.alfa-oko__tab {
+  position: relative;
   flex: 1;
-  box-sizing: content-box;
-  height: max(2px, 0.8cqw);
-  padding: 1.4cqw 0;
+  min-width: 0;
+  height: max(4cqw, 24px);
+  padding: 0;
   border: 0;
-  border-radius: 1cqw;
-  background: #ffffff40;
-  background-clip: content-box;
+  border-radius: 999px;
+  background: transparent;
   cursor: pointer;
 }
 
-.alfa-oko__bars i {
+.alfa-oko__track {
+  position: absolute;
+  top: 1.5cqw;
+  right: 0;
+  left: 0;
+  display: block;
+  height: max(2px, 1cqw);
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 240, 240, 0.2);
+}
+
+.alfa-oko__indicator {
   display: block;
   width: 0;
   height: 100%;
-  border-radius: 1cqw;
+  border-radius: 999px;
   background: #fff;
 }
 
-.alfa-oko__bars .is-done i {
+.alfa-oko__indicator.is-done {
   width: 100%;
 }
 
-.alfa-oko__bars .is-on i {
-  animation: alfa-oko-fill linear forwards;
+.alfa-oko__indicator.is-filling {
+  animation: alfa-oko-progress 4000ms linear forwards;
 }
 
-@keyframes alfa-oko-fill {
+.alfa-oko:hover .alfa-oko__indicator.is-filling,
+.alfa-oko:focus-within .alfa-oko__indicator.is-filling {
+  animation-play-state: paused;
+}
+
+@keyframes alfa-oko-progress {
+  from { width: 0; }
   to { width: 100%; }
 }
 
-.alfa-oko__slide {
-  cursor: pointer;
+.alfa-oko__panel {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+}
+
+.alfa-oko__link {
+  position: absolute;
+  inset: 0;
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.alfa-oko__copy {
+  position: absolute;
+  top: 13.6cqw;
+  right: 8.2cqw;
+  left: 8.2cqw;
+  display: grid;
+  gap: 5.7cqw;
   animation: alfa-oko-in 0.35s ease-out;
+}
+
+.alfa-oko .alfa-oko__brand {
+  margin: 0;
+  color: #fff;
+  font-size: 5.15cqw;
+  font-weight: 500;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.alfa-oko .alfa-oko__hook {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: #fff;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  font-size: 7.9cqw;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.alfa-oko .alfa-oko__what,
+.alfa-oko .alfa-oko__fallback {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: #fff;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: 4.45cqw;
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+}
+
+.alfa-oko .alfa-oko__fallback {
+  font-size: 5.15cqw;
+  line-height: 1.2;
+}
+
+.alfa-oko__cta {
+  position: absolute;
+  right: 8.2cqw;
+  bottom: 7.7cqw;
+  left: 8.2cqw;
+  height: 12.3cqw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2.4cqw;
+  border-radius: 2.3cqw;
+  background: rgba(255, 255, 255, 0.1);
+  -webkit-backdrop-filter: blur(40px);
+  backdrop-filter: blur(40px);
+  color: #fff;
+  font-size: 5.25cqw;
+  line-height: 1;
+  transition: background-color 150ms ease;
+}
+
+.alfa-oko__link:hover .alfa-oko__cta {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+.alfa-oko__link:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -7px;
+}
+
+.alfa-oko__tab:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }
 
 @keyframes alfa-oko-in {
@@ -268,64 +381,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .alfa-oko__slide { animation: none; }
-}
-
-.alfa-oko .alfa-oko__brand {
-  font-size: 4.9cqw;
-  font-weight: 500;
-  line-height: 1.1;
-}
-
-.alfa-oko__label--risk { color: #ffd2cf; }
-.alfa-oko__label--opportunity { color: #b6f5cf; }
-
-.alfa-oko .alfa-oko__hook {
-  display: -webkit-box;
-  margin: 7.5cqw 0 0;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-  font-size: 7.4cqw;
-  font-weight: 500;
-  line-height: 1.12;
-  letter-spacing: -0.01em;
-  overflow-wrap: anywhere;
-}
-
-.alfa-oko .alfa-oko__what {
-  display: -webkit-box;
-  margin: 5cqw 0 0;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  font-size: 4.15cqw;
-  line-height: 1.25;
-  opacity: 0.92;
-}
-
-.alfa-oko__button {
-  position: absolute;
-  left: 6.2cqw;
-  right: 6.2cqw;
-  bottom: 7cqw;
-  height: 12.3cqw;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 2.4cqw;
-  border-radius: 2.3cqw;
-  background: #ffffff21;
-  color: #fff;
-  font-size: 5.2cqw;
-  text-decoration: none;
-  transition: background 0.15s;
-}
-
-.alfa-oko__button:hover { background: #ffffff33; }
-
-.alfa-oko__button:focus-visible,
-.alfa-oko__bars button:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 2px;
+  .alfa-oko__copy { animation: none; }
+  .alfa-oko__indicator.is-filling { animation: none; }
+  .alfa-oko__cta { transition: none; }
 }
