@@ -29,10 +29,11 @@ const IMPLICIT_KIND: Partial<Record<ClaimBlock, CardClaim['kind']>> = {
 interface HighlightCardProps {
 	item: HighlightItem
 	index: number
+	defaultOpen?: boolean // карточку открыли по ссылке «К разбору» из дайджеста
 }
 
-export const HighlightCard = ({ item }: HighlightCardProps) => {
-	const [isExpanded, setIsExpanded] = useState(false)
+export const HighlightCard = ({ item, defaultOpen = false }: HighlightCardProps) => {
+	const [isExpanded, setIsExpanded] = useState(defaultOpen)
 	const badge = STATUS_MAP[item.status] ?? STATUS_MAP.high_risk
 
 	const roleView = item.roleView
@@ -42,7 +43,7 @@ export const HighlightCard = ({ item }: HighlightCardProps) => {
 	const notice = item.notice ?? (item.withoutModel && !isExpanded ? 'Карточка собрана без модели.' : undefined)
 
 	return (
-		<motion.div className='highlight-card'>
+		<motion.div id={`card-${item.id}`} className={cn('highlight-card scroll-mt-24', defaultOpen && 'ring-2 ring-[#B3261E]/40')}>
 			{notice && <p className='mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900'>{notice}</p>}
 			{/* Верхняя строка: бейдж статуса + дата */}
 			<div className='flex items-center justify-between gap-2 mb-3'>

@@ -10,15 +10,9 @@ interface AiDigestBlockProps {
 	animate?: boolean
 }
 
-// Разговор о карточке в чате: те же параметры, что у «Подробнее» в аналитике
-const cardChatUrl = (card: DigestEntryCard) => {
-	const params = new URLSearchParams({ contextFeedItemId: card.newsId ?? '', title: card.title })
-	if (card.revision && card.revision > 0) {
-		params.set('cardId', card.cardId)
-		params.set('revision', String(card.revision))
-	}
-	return `/ai?${params}`
-}
+// «К разбору» — сама карточка: аналитика за 7 дней, карточка раскрыта и прокручена к ней
+const cardUrl = (card: DigestEntryCard) =>
+	`/analytics?${new URLSearchParams({ period: '7d', card: card.cardId, ...(card.newsId ? { news: card.newsId } : {}) })}`
 
 const Row = ({ label, text, strong = false }: { label: string; text?: string | null; strong?: boolean }) =>
 	text ? (
@@ -38,11 +32,9 @@ const DigestCard = ({ card }: { card: DigestEntryCard }) => (
 				</span>
 				<h3 className='text-[19px] font-semibold leading-snug'>{card.title}</h3>
 			</div>
-			{card.newsId && (
-				<Link to={cardChatUrl(card)} state={{ autoQuestionId: crypto.randomUUID() }} className='shrink-0 pt-4 text-[14px] font-medium text-[#B3261E] hover:underline'>
-					К разбору →
-				</Link>
-			)}
+			<Link to={cardUrl(card)} className='shrink-0 pt-4 text-[14px] font-medium text-[#B3261E] hover:underline'>
+				К разбору →
+			</Link>
 		</div>
 		<dl className='flex flex-col gap-2.5'>
 			<Row label='Что изменилось' text={card.whatHappened} />
