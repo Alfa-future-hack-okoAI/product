@@ -16,6 +16,29 @@ export interface DigestTrigger {
 	sources: AiSourceCitation[]
 }
 
+// Карточка под предложением дайджеста-входа (ML GET /v1/digest → BI → Insight)
+export interface DigestEntryCard {
+	cardId: string
+	newsId: string | null
+	title: string
+	publishedAt: string | null
+	status: string
+	level: string
+	statusLabel: string
+}
+
+export interface DigestEntrySide {
+	text: string | null
+	cards: DigestEntryCard[]
+	fromEarlierWeeks?: boolean // возможностей за неделю нет — речь о возможностях прошлых недель
+}
+
+// Два предложения — точка входа: риски и возможности. Нет у старых дайджестов и когда ML не ответил.
+export interface DigestEntry {
+	risks: DigestEntrySide
+	opportunities: DigestEntrySide
+}
+
 export interface AiDigestResponse {
 	messageId: string
 	createdAt: string
@@ -23,6 +46,7 @@ export interface AiDigestResponse {
 	triggers: DigestTrigger[]
 	businessImpact: string[]
 	recommendedActions: string[]
+	entry?: DigestEntry | null
 }
 
 export interface AiTraceInfo {
