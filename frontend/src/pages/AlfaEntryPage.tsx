@@ -37,7 +37,8 @@ export const AlfaEntryPage = () => {
 			}
 
 			selectAlfaCompany(company)
-			navigate(`/ai${search}`, { replace: true })
+			// из сторис приходит карточка: чат один раз задаёт вопрос о ней (autoQuestionId, как в ленте новостей)
+			navigate(`/ai${search}`, { replace: true, state: new URLSearchParams(search).has('contextFeedItemId') ? { autoQuestionId: crypto.randomUUID() } : undefined })
 		}
 
 		void openDigest().catch(() => {

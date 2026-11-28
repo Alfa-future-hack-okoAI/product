@@ -39,7 +39,7 @@ const DigestCard = ({ card }: { card: DigestEntryCard }) => (
 				<h3 className='text-[19px] font-semibold leading-snug'>{card.title}</h3>
 			</div>
 			{card.newsId && (
-				<Link to={cardChatUrl(card)} className='shrink-0 pt-4 text-[14px] font-medium text-[#B3261E] hover:underline'>
+				<Link to={cardChatUrl(card)} state={{ autoQuestionId: crypto.randomUUID() }} className='shrink-0 pt-4 text-[14px] font-medium text-[#B3261E] hover:underline'>
 					К разбору →
 				</Link>
 			)}

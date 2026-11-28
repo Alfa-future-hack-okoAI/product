@@ -126,7 +126,7 @@ export const HighlightCard = ({ item }: HighlightCardProps) => {
 										action: roleView?.brief?.action || roleView?.actions[0]?.text || item.claims.actions[0]?.text,
 										url: item.url || window.location.origin,
 									}} />
-										<Link className='text-xs text-[#900013] hover:underline' to={`/ai?${new URLSearchParams({
+										<Link className='text-xs text-[#900013] hover:underline' state={{ autoQuestionId: crypto.randomUUID() }} to={`/ai?${new URLSearchParams({
 											contextFeedItemId: item.newsId, title: item.title, cardId: item.id,
 											revision: String(item.revision), contextVersion: item.contextVersion,
 										})}`}>обсудить с ии ↗</Link>
