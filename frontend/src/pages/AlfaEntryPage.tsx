@@ -15,16 +15,17 @@ export const AlfaEntryPage = () => {
 	useEffect(() => {
 		const controller = new AbortController()
 		const { signal } = controller
+		const hasSession = () => Boolean(localStorage.getItem('access_token') || localStorage.getItem('refresh_token'))
 
 		const openDigest = async () => {
-			if (!localStorage.getItem('access_token') && import.meta.env.DEV) {
+			if (!hasSession() && import.meta.env.DEV) {
 				demoSession.current ??= requestLocalAlfaSession()
 				const session = await demoSession.current
 				if (signal.aborted) return
-				if (session && !localStorage.getItem('access_token')) saveAuthSession(session)
+				if (session && !hasSession()) saveAuthSession(session)
 			}
 
-			if (!localStorage.getItem('access_token')) {
+			if (!hasSession()) {
 				navigate(ALFA_LOGIN_PATH, { replace: true })
 				return
 			}
@@ -37,6 +38,11 @@ export const AlfaEntryPage = () => {
 			}
 
 			selectAlfaCompany(company)
+			if (import.meta.env.VITE_ALFA_SPLIT_FRONTEND === 'true') {
+				window.location.replace('/ai' + search)
+				return
+			}
+
 			// из сторис приходит карточка: чат один раз задаёт вопрос о ней (autoQuestionId, как в ленте новостей)
 			navigate(`/ai${search}`, { replace: true, state: new URLSearchParams(search).has('contextFeedItemId') ? { autoQuestionId: crypto.randomUUID() } : undefined })
 		}
