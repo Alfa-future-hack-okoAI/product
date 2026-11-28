@@ -115,11 +115,13 @@ export const AlfaDashboard = () => {
 	const previewText = switchingUser ? 'Переключаем пользователя…' : switchError || (!company ? sessionStatus :
 		!company.isSynthetic ? 'Для компании, добавленной по ИНН, аналитика пока недоступна.' : selectedPreview?.text ?? 'Загружаем главное за неделю…')
 	const stories = !switchingUser && !switchError ? selectedPreview?.stories ?? [] : []
-	const entryUrl = switchingUser ? undefined : ALFA_ENTRY_PATH
+	// Без входа кнопка ведёт на вход с возвратом на главную: иначе после входа человек попал бы сразу в чат, мимо сторис
+	const signedOut = !localStorage.getItem('access_token')
+	const entryUrl = switchingUser ? undefined : signedOut ? ALFA_DASHBOARD_LOGIN_PATH : ALFA_ENTRY_PATH
 
 	return (
 		<>
-			<AlfaOkoWidget key={company?.id ?? 'none'} stories={stories} entryUrl={entryUrl} fallback={previewText} />
+			<AlfaOkoWidget key={company?.id ?? 'none'} stories={stories} entryUrl={entryUrl} fallback={previewText} signedOut={signedOut} />
 			<a className='alfa-entry__link alfa-entry__link--sidebar' href={entryUrl} aria-label='Альфа Око' />
 			<div className='alfa-control alfa-control--company'>
 				{!originalHeader && (

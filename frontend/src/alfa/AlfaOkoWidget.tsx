@@ -7,12 +7,13 @@ interface AlfaOkoWidgetProps {
 	stories: AlfaStory[]
 	entryUrl?: string // /alfa/connect: выбрать компанию и открыть Око
 	fallback: string // что показать, пока сторис нет: статус загрузки или фрагмент дайджеста
+	signedOut?: boolean // кнопка ведёт на вход
 }
 
 // Виджет «Альфа Око» на главной Альфа-Бизнеса: сторис по главным карточкам недели.
 // Полоски сверху — сколько карточек и какая сейчас; нажатие на полоску или на текст — к следующей;
 // «Узнать подробнее» открывает в Око разговор об этой карточке.
-export const AlfaOkoWidget = ({ stories, entryUrl, fallback }: AlfaOkoWidgetProps) => {
+export const AlfaOkoWidget = ({ stories, entryUrl, fallback, signedOut = false }: AlfaOkoWidgetProps) => {
 	const [index, setIndex] = useState(0)
 	const [paused, setPaused] = useState(false)
 	const count = stories.length
@@ -79,7 +80,7 @@ export const AlfaOkoWidget = ({ stories, entryUrl, fallback }: AlfaOkoWidgetProp
 				)}
 
 				<a className='alfa-oko__button' href={href} aria-disabled={!href}>
-					{current ? 'Узнать подробнее' : 'Перейти в Альфа Око'} <span aria-hidden='true'>→</span>
+					{current ? 'Узнать подробнее' : signedOut ? 'Войти в Альфа Око' : 'Перейти в Альфа Око'} <span aria-hidden='true'>→</span>
 				</a>
 			</div>
 		</section>
