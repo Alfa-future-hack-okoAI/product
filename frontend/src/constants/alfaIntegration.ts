@@ -17,7 +17,11 @@ export const ALFA_DEMO_USERS = [
 ] as const
 
 export const ALFA_SPLIT_DEV_USER = { id: 'F_DEV_SEVERIN_CEO', role: 'Генеральный директор' } as const
+export const ALFA_SPLIT_DEV_CFO_USER = { id: 'F_DEV_SEVERIN_CFO', role: 'Финансовый директор' } as const
+export const ALFA_SPLIT_DEV_USERS = [ALFA_SPLIT_DEV_USER, ALFA_SPLIT_DEV_CFO_USER] as const
 
 export const findAlfaAccessUser = (externalId: string, isSplitDevFrontend: boolean) =>
 	ALFA_DEMO_USERS.find(account => account.id === externalId) ??
-	(isSplitDevFrontend && externalId === ALFA_SPLIT_DEV_USER.id ? ALFA_SPLIT_DEV_USER : undefined)
+	(isSplitDevFrontend
+		? ALFA_SPLIT_DEV_USERS.find(account => account.id === externalId)
+		: undefined)
