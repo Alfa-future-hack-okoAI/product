@@ -12,18 +12,26 @@ Nginx и Vite передают `/api/*` в Go API Gateway. ML и News Collector 
 
 ## Запуск
 
-Понадобятся Docker с Compose v2 и PowerShell 7. Держите Product, Account-Service, News-Collector-Service, ml, Business-Impact-Service, Insight-Service и API-Gateway в общем каталоге. Скрипт распознаёт обычную раскладку и раскладку с одним вложенным каталогом репозитория. Используются текущие рабочие копии. Скрипт подготавливает отсутствующие локальные `.env` из примеров, собирает образы, запускает миграции и проверяет подписки BI до открытия интерфейса.
+Для всего проекта нужны Docker с Compose v2 и PowerShell 7. Скачайте семь репозиториев ветки `main-final` в общий каталог. Имена соседних каталогов для запуска из чистой копии: `Account-Service`, `News-Collector-Service`, `Business-Impact-Service`, `Insight-Service`, `Api-Gateway`, `Ml` и `product`. Сохраняйте регистр на Linux. Три CSV уже находятся в `Account-Service/fixtures/source`. [Команды клонирования и первый вход](https://github.com/Alfa-future-hack-okoAI/Docs/blob/main-final/docs/local-development.md#весь-проект-с-нуля-через-docker)
+
+Из общего каталога в PowerShell:
 
 ```powershell
-pwsh -File ./up.ps1 -Workspace E:/AlfaHack
+if ($IsLinux -or $IsMacOS) {
+    $env:LOCAL_UID = id -u
+    $env:LOCAL_GID = id -g
+}
+./product/up.ps1 -Workspace (Get-Location).Path
 ```
 
-Интерфейс доступен на <http://localhost:8080/login>, каталог Gateway — на <http://localhost:8088/docs>, готовность — на <http://localhost:8088/readyz>. `up.sh` вызывает тот же скрипт из Bash. Для повторного запуска готовых образов добавьте `-SkipBuild`.
+Скрипт создаёт отсутствующие локальные `.env`, собирает образы, запускает миграции и дожидается подписок BI на оба брокера. В конце он выводит адреса приложения. Из Bash в том же каталоге можно вызвать `LOCAL_UID="$(id -u)" LOCAL_GID="$(id -g)" bash ./product/up.sh -Workspace "$PWD"`.
+
+Интерфейс доступен на <http://localhost:8080/login>, каталог Gateway — на <http://localhost:8088/docs>, готовность — на <http://localhost:8088/readyz>. Для повторного запуска готовых образов добавьте `-SkipBuild`.
 
 Для проверки рядом с эталонным стендом задайте другое имя и порты:
 
 ```powershell
-pwsh -File ./up.ps1 -Workspace E:/AlfaHack -Stack oko-integration -WebPort 18080 -GatewayPort 18088
+./product/up.ps1 -Workspace (Get-Location).Path -Stack oko-integration -WebPort 18080 -GatewayPort 18088
 ```
 
 Выбранное имя определяет Compose-проекты и их тома. На первом запуске Account загружает фикстуры и импортирует пользователей в Keycloak. Телефон и пароль берутся из `.local/<имя стенда>/fixtures/users_credentials.csv`. Для проверки подходят `F_15022` и `F_46878`.
