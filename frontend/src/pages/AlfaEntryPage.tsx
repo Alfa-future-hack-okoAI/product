@@ -39,7 +39,7 @@ export const AlfaEntryPage = () => {
 
 			selectAlfaCompany(company)
 			if (import.meta.env.VITE_ALFA_SPLIT_FRONTEND === 'true') {
-				window.location.replace('/ai' + search)
+				window.location.replace('/ai' + search + '#digest')
 				return
 			}
 
