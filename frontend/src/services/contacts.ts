@@ -1,30 +1,14 @@
-// Ответственные лица, которым предприниматель пересылает карточку. Хранятся в браузере пользователя:
-// серверного хранилища контактов и отправки писем или SMS в стеке пока нет (см. ml/docs/ENTRY_FLOW.md, задача 6).
-
 export interface Contact {
 	id: string
 	name: string
 	address: string // почта или телефон
 }
 
-const key = () => `responsible_contacts:${localStorage.getItem('user_id') || 'anonymous'}`
-
-export const isEmail = (address: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address.trim())
-export const isPhone = (address: string) => /^\+?[\d\s()-]{7,20}$/.test(address.trim())
-
-export function loadContacts(): Contact[] {
-	try {
-		const raw = JSON.parse(localStorage.getItem(key()) || '[]')
-		return Array.isArray(raw)
-			? raw.filter((c): c is Contact => typeof c?.id === 'string' && typeof c?.name === 'string' && typeof c?.address === 'string')
-			: []
-	} catch {
-		return []
-	}
-}
-
-export function saveContacts(contacts: Contact[]) {
-	localStorage.setItem(key(), JSON.stringify(contacts))
+export const isEmail = (address: string) => address.trim().length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address.trim())
+export const isPhone = (address: string) => {
+	const value = address.trim()
+	const digitCount = value.replace(/\D/g, '').length
+	return value.length <= 40 && /^\+?[\d\s().-]+$/.test(value) && digitCount >= 5 && digitCount <= 15
 }
 
 export interface ForwardContent {

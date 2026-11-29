@@ -10,12 +10,14 @@ import { ALFA_ENTRY_PATH } from '@/constants/alfaIntegration'
 import { AiChatPage } from '@/pages/AiChatPage'
 import { AnalyticsSummaryPage } from '@/pages/AnalyticsPage'
 import { ProfilePage } from '@/pages/ProfilePage'
+import { ContactsSection } from '@/components/profile/ContactsSection'
 import { NewsFeedPage } from './pages/NewsFeedPage'
 import { AddCompanyPage } from './pages/AddCompanyPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { Toaster } from '@/components/ui/sonner'
 import { ErrLayout } from './layouts/ErrLayout'
 
+const isAlfaSplitDev = import.meta.env.VITE_ALFA_SPLIT_FRONTEND === 'true'
 
 export default function App() {
 	return (
@@ -33,6 +35,16 @@ export default function App() {
 
 				{/* Основной рабочий контур */}
 				<Route element={<ProtectedRoute />}>
+					{isAlfaSplitDev && (
+						<Route path='/alfa/product-profile' element={
+							<div className='min-h-screen bg-[#F2F3F5] px-2 py-6'>
+								<main className='mx-auto max-w-5xl space-y-4'>
+									<a href='/profile' className='text-sm text-[#900013] hover:underline'>← Вернуться в DEV-профиль</a>
+									<ContactsSection />
+								</main>
+							</div>
+						} />
+					)}
 					<Route element={<MainLayout />}>
 						<Route path='/ai' element={<AiChatPage />} />
 						<Route path='/analytics' element={<AnalyticsSummaryPage />} />
