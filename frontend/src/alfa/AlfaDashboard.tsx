@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { isAxiosError } from 'axios'
-import { ALFA_COMPANY_ID, ALFA_DASHBOARD_LOGIN_PATH, ALFA_DEFAULT_USER, ALFA_DEMO_USERS, ALFA_ENTRY_PATH } from '@/constants/alfaIntegration'
+import { ALFA_COMPANY_ID, ALFA_DASHBOARD_LOGIN_PATH, ALFA_DEFAULT_USER, ALFA_DEMO_USERS, ALFA_ENTRY_PATH, ALFA_SPLIT_DEV_USER } from '@/constants/alfaIntegration'
 import { loadAlfaContext, requestLocalAlfaSession, selectAlfaCompany } from '@/services/alfaService'
 import { fetchCurrentUser, logoutUser, saveAuthSession } from '@/services/profileService'
 import { fetchLatestSavedDigest } from '@/services/timelineService'
@@ -182,6 +182,9 @@ export const AlfaDashboard = () => {
 				<select aria-label='Сменить пользователя' value={context?.demoUser?.id ?? ''} disabled={switchingUser}
 					onChange={event => { void changeUser(event.target.value) }}>
 					<option value='' disabled>Выберите пользователя</option>
+					{context?.demoUser?.id === ALFA_SPLIT_DEV_USER.id && (
+						<option value={ALFA_SPLIT_DEV_USER.id} disabled>{ALFA_SPLIT_DEV_USER.role} · {ALFA_SPLIT_DEV_USER.id}</option>
+					)}
 					{ALFA_DEMO_USERS.map(user => <option key={user.id} value={user.id}>{user.role} · {user.id}</option>)}
 				</select>
 			</div>

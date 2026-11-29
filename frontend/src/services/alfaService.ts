@@ -1,4 +1,4 @@
-import { ALFA_COMPANY_ID, ALFA_DEFAULT_USER, ALFA_DEMO_SESSION_PATH, ALFA_DEMO_USERS } from '@/constants/alfaIntegration'
+import { ALFA_COMPANY_ID, ALFA_DEFAULT_USER, ALFA_DEMO_SESSION_PATH, findAlfaAccessUser } from '@/constants/alfaIntegration'
 import type { AuthLoginResponse, AvailableCompanyItem, UserProfile } from '@/types/profile'
 import { fetchCurrentUser, fetchUserCompanies, getSavedActiveCompanyId, saveActiveCompanyState } from './profileService'
 
@@ -15,7 +15,7 @@ export const selectAlfaCompany = (company: AvailableCompanyItem) => {
 
 export const loadAlfaContext = async (signal?: AbortSignal, verifiedUser?: UserProfile) => {
 	const user = verifiedUser ?? await fetchCurrentUser(signal)
-	const demoUser = ALFA_DEMO_USERS.find(account => account.id === user.externalId)
+	const demoUser = findAlfaAccessUser(user.externalId, import.meta.env.VITE_ALFA_SPLIT_FRONTEND === 'true')
 	const companies = demoUser ? await fetchUserCompanies(signal) : []
 	const savedCompanyId = getSavedActiveCompanyId()
 	const company = companies.find(item => item.id === savedCompanyId) ??
