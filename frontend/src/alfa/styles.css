@@ -1,0 +1,387 @@
+@font-face {
+  font-family: "Factor A";
+  src: url("../assets/fonts/FactorA-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Factor A";
+  src: url("../assets/fonts/FactorAMedium-Regular.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+
+body {
+  margin: 0;
+  background: #f0f1f3;
+  font-family: Arial, sans-serif;
+}
+
+.alfa-entry {
+  position: relative;
+}
+
+.alfa-entry__image {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.alfa-widget {
+  position: absolute;
+  top: 18.41216%;
+  left: 77.79349%;
+  width: 18.03395%;
+  height: 42.69426%;
+  box-sizing: border-box;
+  padding: 1.52vw 1.46vw;
+  border-radius: 1.15vw;
+  background: #410000 url("/alfa/widget-background.png") center / cover no-repeat;
+  color: #fff5f5;
+  font-family: "Factor A", Arial, sans-serif;
+}
+
+.alfa-widget h1 {
+  margin: 0;
+  font-size: 0.91vw;
+  font-weight: 500;
+  line-height: 1.05;
+}
+
+.alfa-widget p {
+  margin: 0.73vw 0 0;
+  font-size: 0.67vw;
+  line-height: 1.1;
+}
+
+.alfa-entry__link {
+  position: absolute;
+  border-radius: 6px;
+}
+
+.alfa-entry__link:focus-visible {
+  outline: 2px solid #005bc4;
+  outline-offset: 2px;
+}
+
+/* Положение ссылок в пропорциях исходного макета 5504 × 3072. */
+.alfa-entry__link--primary {
+  left: 79.251453%;
+  top: 54.296875%;
+  width: 15.116279%;
+  height: 3.90625%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  border-radius: 0.52vw;
+  background: linear-gradient(100deg, #851934 28%, #6d1b2e 61%, #381e25 84%, #561d2a);
+  color: #fff5f5;
+  font: 500 0.76vw "Factor A", Arial, sans-serif;
+  text-decoration: none;
+}
+
+.alfa-entry__link--sidebar {
+  left: 0.726744%;
+  top: 75.16276%;
+  width: 14.007994%;
+  height: 4.654948%;
+}
+
+.alfa-control {
+  position: absolute;
+  top: 0.45%;
+  height: 4.6%;
+  border-radius: 6px;
+}
+
+.alfa-control:focus-within {
+  outline: 2px solid #005bc4;
+  outline-offset: 2px;
+}
+
+.alfa-control--company {
+  left: 70.5%;
+  width: 14.3%;
+}
+
+.alfa-control--user {
+  left: 85.95%;
+  width: 7.95%;
+}
+
+.alfa-control select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.alfa-control select:disabled {
+  cursor: default;
+}
+
+.alfa-company-label {
+  position: absolute;
+  inset: 0 0 0 22%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.1em;
+  background: #eff0f2;
+  color: #202126;
+  font-size: clamp(5px, 0.86vw, 48px);
+}
+
+.alfa-company-label strong,
+.alfa-company-label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.alfa-company-label span {
+  color: #747882;
+  font-size: 0.8em;
+}
+
+.alfa-digest-preview {
+  position: absolute;
+  left: 79.25%;
+  top: 32.5%;
+  width: 15.1%;
+  box-sizing: border-box;
+  padding: 0.7em 0.8em;
+  border-radius: 0.55em;
+  background: #25060665;
+  color: #fff3f4;
+  font-size: clamp(10px, 0.72vw, 40px);
+  line-height: 1.35;
+}
+
+.alfa-digest-preview p {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.alfa-digest-preview strong + p {
+  margin-top: 0.3em;
+}
+
+@media (max-width: 740px) {
+  .alfa-entry {
+    margin-bottom: 6rem;
+  }
+
+  .alfa-digest-preview {
+    top: 100%;
+    right: 0;
+    left: 0;
+    width: auto;
+    margin: 0.75rem;
+    background: #590c1b;
+    font-size: 0.875rem;
+  }
+}
+
+@media (pointer: coarse) {
+  .alfa-entry__link::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    height: max(100%, 44px);
+    transform: translateY(-50%);
+  }
+
+  .alfa-control select {
+    min-height: 32px;
+  }
+}
+
+/* Виджет «Альфа Око»: компоновка и пропорции из standalone-макета. */
+.alfa-widget.alfa-oko {
+  container-type: inline-size;
+  padding: 0;
+  overflow: hidden;
+  color: #fff;
+}
+
+.alfa-oko__inner {
+  position: relative;
+  height: 100%;
+}
+
+.alfa-oko__tabs {
+  position: absolute;
+  z-index: 2;
+  top: 2cqw;
+  right: 8.1cqw;
+  left: 8.1cqw;
+  display: flex;
+  gap: 4.2cqw;
+}
+
+.alfa-oko__tab {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: max(4cqw, 24px);
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.alfa-oko__track {
+  position: absolute;
+  top: 1.5cqw;
+  right: 0;
+  left: 0;
+  display: block;
+  height: max(2px, 1cqw);
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 240, 240, 0.2);
+}
+
+.alfa-oko__indicator {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: 999px;
+  background: #fff;
+}
+
+.alfa-oko__indicator.is-done {
+  width: 100%;
+}
+
+.alfa-oko__indicator.is-filling {
+  animation: alfa-oko-progress 4000ms linear forwards;
+}
+
+.alfa-oko:hover .alfa-oko__indicator.is-filling,
+.alfa-oko:focus-within .alfa-oko__indicator.is-filling {
+  animation-play-state: paused;
+}
+
+@keyframes alfa-oko-progress {
+  from { width: 0; }
+  to { width: 100%; }
+}
+
+.alfa-oko__panel {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+}
+
+.alfa-oko__link {
+  position: absolute;
+  inset: 0;
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.alfa-oko__copy {
+  position: absolute;
+  top: 13.6cqw;
+  right: 8.2cqw;
+  left: 8.2cqw;
+  display: grid;
+  gap: 5.7cqw;
+  animation: alfa-oko-in 0.35s ease-out;
+}
+
+.alfa-oko .alfa-oko__brand {
+  margin: 0;
+  color: #fff;
+  font-size: 5.15cqw;
+  font-weight: 500;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.alfa-oko .alfa-oko__hook {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: #fff;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  font-size: 7.9cqw;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.alfa-oko .alfa-oko__what,
+.alfa-oko .alfa-oko__fallback {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: #fff;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: 4.45cqw;
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+}
+
+.alfa-oko .alfa-oko__fallback {
+  font-size: 5.15cqw;
+  line-height: 1.2;
+}
+
+.alfa-oko__cta {
+  position: absolute;
+  right: 8.2cqw;
+  bottom: 7.7cqw;
+  left: 8.2cqw;
+  height: 12.3cqw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2.4cqw;
+  border-radius: 2.3cqw;
+  background: rgba(255, 255, 255, 0.1);
+  -webkit-backdrop-filter: blur(40px);
+  backdrop-filter: blur(40px);
+  color: #fff;
+  font-size: 5.25cqw;
+  line-height: 1;
+  transition: background-color 150ms ease;
+}
+
+.alfa-oko__link:hover .alfa-oko__cta {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+.alfa-oko__link:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -7px;
+}
+
+.alfa-oko__tab:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+@keyframes alfa-oko-in {
+  from { opacity: 0; transform: translateY(1.5cqw); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alfa-oko__copy { animation: none; }
+  .alfa-oko__indicator.is-filling { animation: none; }
+  .alfa-oko__cta { transition: none; }
+}

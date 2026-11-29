@@ -1,3 +1,4 @@
+import type { CardBrief } from '@/services/impactTypes'
 import type { AiSourceCitation } from './ai'
 import type { SameEventItem } from './news'
 
@@ -58,7 +59,7 @@ export interface HighlightItem {
 	revision: number
 	contextVersion: string
 	eventSummary: string
-	roleView?: { title: string; forYou: CardClaim[]; actions: CardClaim[] } | null
+	roleView?: { title: string; forYou: CardClaim[]; actions: CardClaim[]; brief?: CardBrief | null } | null
 	withoutModel?: boolean
 	notice?: string
 	sameEvent?: SameEventItem[]

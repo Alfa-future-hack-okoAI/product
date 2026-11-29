@@ -35,6 +35,9 @@ export const AnalyticsSummaryPage = () => {
 	const period = PERIOD_OPTIONS.find(option => option.value === initialPeriod)?.value ?? '7d'
 	const requestId = searchParams.get('requestId') ?? undefined
 	const setPeriod = (nextPeriod: TimePeriod) => setSearchParams({ period: nextPeriod }, { replace: true })
+	// «К разбору» из дайджеста: ?card=<cardId>&news=<newsId> — карточка раскрыта, страница прокручена к ней
+	const focusCard = searchParams.get('card')
+	const focusNews = searchParams.get('news')?.replaceAll('-', '')
 	const [data, setData] = useState<NewsSummaryResponse | null>(null)
 	const [isLoading, setIsLoading] = useState(!isInnCompany)
 	const [isRefreshing, setIsRefreshing] = useState(false)
@@ -98,6 +101,11 @@ export const AnalyticsSummaryPage = () => {
 		}
 		return () => document.removeEventListener('mousedown', handleClickOutside)
 	}, [periodDropdownOpen])
+
+	const focusId = data?.highlights.find(item => item.id === focusCard || (!!focusNews && item.newsId.replaceAll('-', '') === focusNews))?.id
+	useEffect(() => {
+		if (focusId) document.getElementById(`card-${focusId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+	}, [focusId])
 
 	const filteredHighlights = useMemo(() => {
 		if (!data) return []
@@ -340,7 +348,8 @@ export const AnalyticsSummaryPage = () => {
 					) : (
 						<div className='flex flex-col gap-4'>
 							{filteredHighlights.map((item, index) => (
-								<HighlightCard key={item.id} item={item} index={index} />
+								<HighlightCard key={item.id} item={item} index={index}
+									defaultOpen={item.id === focusCard || (!!focusNews && item.newsId.replaceAll('-', '') === focusNews)} />
 							))}
 						</div>
 					)}

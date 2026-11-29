@@ -1,4 +1,5 @@
 import axios, { type AxiosInstance, type AxiosRequestConfig } from 'axios'
+import { ALFA_DASHBOARD_LOGIN_PATH, ALFA_DASHBOARD_PATH, ALFA_ENTRY_PATH, ALFA_LOGIN_PATH } from '@/constants/alfaIntegration'
 
 export const apiClient = axios.create({
 	baseURL: '/api/account-service',
@@ -25,13 +26,20 @@ const processQueue = (result: { error: unknown } | { token: string }) => {
 	failedQueue = []
 }
 
-// Сессия кончилась и обновить её нельзя — на страницу входа
+// Сессия кончилась и обновить её нельзя — на страницу входа. Экран входа говорит, что случилось,
+// и после входа возвращает на ту же страницу: раньше пользователь молча оказывался на входе и терял, где был.
+export const SESSION_EXPIRED_KEY = 'session_expired_return_to'
 const logout = () => {
+	if (window.location.pathname !== '/login') {
+		sessionStorage.setItem(SESSION_EXPIRED_KEY, window.location.pathname + window.location.search)
+	}
 	localStorage.removeItem('access_token')
 	localStorage.removeItem('refresh_token')
 	localStorage.removeItem('user_id')
 	localStorage.removeItem('user_role')
-	window.location.href = '/login'
+	const path = window.location.pathname
+	window.location.href = path === ALFA_DASHBOARD_PATH ? ALFA_DASHBOARD_LOGIN_PATH :
+		path === ALFA_ENTRY_PATH ? ALFA_LOGIN_PATH : '/login'
 }
 
 // 1. Автоматически подставляем access_token в заголовок Authorization

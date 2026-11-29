@@ -121,6 +121,7 @@ export interface BackendCompanyDetailResponse {
 // ==================== UI-МОДЕЛИ ====================
 export interface UserProfile {
 	id: string
+	externalId: string
 	name: string
 	phone: string
 	role: string

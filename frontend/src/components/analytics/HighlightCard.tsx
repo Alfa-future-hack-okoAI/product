@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils'
 import { CardFeedback } from './CardFeedback'
 import { CardEvidence } from './CardEvidence'
 import { ClaimList } from './ClaimList'
+import { ForwardButton } from './ForwardButton'
 
 const STATUS_MAP: Record<ImpactStatus, { label: string; className: string }> = {
 	high_risk: { label: 'высокий риск', className: 'badge-risk' },
@@ -28,10 +29,11 @@ const IMPLICIT_KIND: Partial<Record<ClaimBlock, CardClaim['kind']>> = {
 interface HighlightCardProps {
 	item: HighlightItem
 	index: number
+	defaultOpen?: boolean // карточку открыли по ссылке «К разбору» из дайджеста
 }
 
-export const HighlightCard = ({ item }: HighlightCardProps) => {
-	const [isExpanded, setIsExpanded] = useState(false)
+export const HighlightCard = ({ item, defaultOpen = false }: HighlightCardProps) => {
+	const [isExpanded, setIsExpanded] = useState(defaultOpen)
 	const badge = STATUS_MAP[item.status] ?? STATUS_MAP.high_risk
 
 	const roleView = item.roleView
@@ -41,7 +43,7 @@ export const HighlightCard = ({ item }: HighlightCardProps) => {
 	const notice = item.notice ?? (item.withoutModel && !isExpanded ? 'Карточка собрана без модели.' : undefined)
 
 	return (
-		<motion.div className='highlight-card'>
+		<motion.div id={`card-${item.id}`} className={cn('highlight-card scroll-mt-24', defaultOpen && 'ring-2 ring-[#B3261E]/40')}>
 			{notice && <p className='mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900'>{notice}</p>}
 			{/* Верхняя строка: бейдж статуса + дата */}
 			<div className='flex items-center justify-between gap-2 mb-3'>
@@ -119,7 +121,13 @@ export const HighlightCard = ({ item }: HighlightCardProps) => {
 									<CardEvidence companyFeatures={item.companyFeatures} citations={item.citations} />
 									<div className='flex flex-wrap items-center justify-between gap-2'>
 										<CardFeedback cardId={item.id} />
-										<Link className='text-xs text-[#900013] hover:underline' to={`/ai?${new URLSearchParams({
+									<ForwardButton content={{
+										title: item.title,
+										summary: roleView?.brief?.summary || roleView?.forYou[0]?.text || item.summary,
+										action: roleView?.brief?.action || roleView?.actions[0]?.text || item.claims.actions[0]?.text,
+										url: item.url || window.location.origin,
+									}} />
+										<Link className='text-xs text-[#900013] hover:underline' state={{ autoQuestionId: crypto.randomUUID() }} to={`/ai?${new URLSearchParams({
 											contextFeedItemId: item.newsId, title: item.title, cardId: item.id,
 											revision: String(item.revision), contextVersion: item.contextVersion,
 										})}`}>обсудить с ии ↗</Link>

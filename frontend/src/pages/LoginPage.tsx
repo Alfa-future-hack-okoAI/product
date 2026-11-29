@@ -1,10 +1,12 @@
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useState } from 'react'
+import { SESSION_EXPIRED_KEY } from '@/services/apiClient'
 import { isAxiosError } from 'axios'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { loginUser } from '@/services/profileService'
 import { Input } from '@/components/ui/input'
 import { toast } from 'sonner'
+import { ALFA_DASHBOARD_PATH, ALFA_ENTRY_PATH } from '@/constants/alfaIntegration'
 
 export const LoginPage = () => {
 	const [phone_number, setPhone] = useState('')
@@ -12,6 +14,9 @@ export const LoginPage = () => {
 	const [isLoading, setIsLoading] = useState(false)
 
 	const navigate = useNavigate()
+	const [searchParams] = useSearchParams()
+	// Сессия истекла (apiClient.logout): объяснить и после входа вернуть на прежнюю страницу
+	const [returnTo] = useState(() => sessionStorage.getItem(SESSION_EXPIRED_KEY))
 
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault()
@@ -19,7 +24,13 @@ export const LoginPage = () => {
 
 		try {
 			await loginUser(phone_number, password)
-			navigate('/profile')
+			sessionStorage.removeItem(SESSION_EXPIRED_KEY)
+			const from = searchParams.get('from')
+			if (from === 'alfa-dashboard') {
+				window.location.replace(ALFA_DASHBOARD_PATH)
+				return
+			}
+			navigate(from === 'alfa' ? ALFA_ENTRY_PATH : returnTo || '/profile')
 		} catch (err) {
 			console.error('Ошибка авторизации:', err)
 			const detail = isAxiosError(err) ? err.response?.data?.detail : undefined
@@ -39,6 +50,11 @@ export const LoginPage = () => {
 		<div className='flex flex-col bg-white px-8 py-16 rounded-3xl gap-8 border border-[#FFFFFF] w-full max-w-xl text-center'>
 			<div>
 				<h1 className='text-[36px] font-bold'>вход</h1>
+				{returnTo && (
+					<p role='status' className='mt-2 text-[16px] text-[#6B6B6B]'>
+						Сессия истекла. Войдите снова — откроется страница, на которой вы были.
+					</p>
+				)}
 				<form onSubmit={handleSubmit} className='flex flex-col gap-4 mt-4'>
 					<div className='flex flex-col gap-2'>
 						<Field className='gap-0'>
