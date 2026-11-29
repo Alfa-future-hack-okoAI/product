@@ -100,7 +100,7 @@ export const LoginPage = () => {
 							onClick={() => navigate('/news')}
 							type='button'
 							disabled
-							className='w-full py-2.5 px-4 button-filled text-[16px] font-normal rounded-xl opacity-50 cursor-not-allowed'
+							className='w-full -mt-1 max-h-none min-h-11 py-2.5 px-4 button-filled text-center text-[16px] font-normal rounded-xl opacity-50 cursor-not-allowed'
 						>
 							<span className='hidden sm:inline'>Еще нет аккаунта?&nbsp;</span>
 							<span>Зарегистрироваться</span>
